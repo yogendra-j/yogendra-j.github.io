@@ -1,0 +1,25 @@
+---
+layout: default
+---
+{% assign info = site.data.pages[page.url] %}
+{% if info %}
+<article class="case">
+  <header class="lead">
+    <p class="lead-meta"><a href="{{ '/projects/' | relative_url }}">Work</a></p>
+    <h1>{{ page.title }}</h1>
+    {% include figure.html fig=info.line live=true class="fig-lead" %}
+    <p class="lead-note">{{ info.note }}</p>
+  </header>
+  <div class="read"><div class="prose">
+{{ content }}
+  </div></div>
+</article>
+<nav class="onward" aria-label="Other projects">
+  {% for item in site.data.work.selected %}{% unless item.url == page.url %}<a href="{{ item.url | relative_url }}"><span>{{ item.meta }}</span>{{ item.title }}</a>{% endunless %}{% endfor %}
+</nav>
+{% else %}
+<div class="plain">
+  <h1 class="big">{{ page.title | remove: '404: ' }}</h1>
+{{ content }}
+</div>
+{% endif %}

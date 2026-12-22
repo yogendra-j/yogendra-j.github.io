@@ -144,9 +144,7 @@ assets:
     env: # [development|production]
 
 pwa:
-  enabled: true # the option for PWA feature
-
-paginate: 10
+  enabled: false # off: sw.min.js now clears the caches earlier versions of the site left behind
 
 # ------------ The following options are not recommended to be modified ------------------
 
@@ -158,8 +156,7 @@ kramdown:
     span:
       line_numbers: false
     block:
-      line_numbers: true
-      start_line: 1
+      line_numbers: false
 
 collections:
   tabs:

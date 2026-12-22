@@ -1,0 +1,10 @@
+---
+layout: default
+---
+<div class="plain">
+  <h1 class="big">Categories</h1>
+  <ul class="terms">
+    {% assign names = '' | split: '' %}{% for t in site.categories %}{% assign names = names | push: t[0] %}{% endfor %}{% assign names = names | sort_natural %}
+    {% for n in names %}<li>{% assign slug = n | slugify %}<a href="{{ '/categories/' | append: slug | append: '/' | relative_url }}">{{ n }}</a> <span>{{ site.categories[n] | size }}</span></li>{% endfor %}
+  </ul>
+</div>

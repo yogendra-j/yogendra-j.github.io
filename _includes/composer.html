@@ -1,0 +1,17 @@
+{%- comment -%} id: unique prefix. Never sends anything: it hands a draft to the visitor's own mail. {%- endcomment -%}
+<form class="composer" id="{{ include.id }}" data-composer>
+  <div class="composer-field">
+    <label for="{{ include.id }}-text">Hi Yogendra,</label>
+    <textarea id="{{ include.id }}-text" rows="1" placeholder="{{ include.placeholder | default: 'write anything' }}" autocomplete="off" aria-describedby="{{ include.id }}-help"></textarea>
+  </div>
+  <div class="composer-under">
+    <ul class="openers" aria-label="Ways to start"></ul>
+    <div class="composer-actions">
+      <a class="btn" data-send="mail" href="mailto:{{ site.social.email }}">Open in mail app</a>
+      <a class="btn" data-send="gmail" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to={{ site.social.email }}" target="_blank" rel="noopener">Open in Gmail</a>
+      <button class="btn" type="button" data-send="copy">Copy message</button>
+      <button class="link" type="button" data-send="clear">Clear</button>
+    </div>
+    <p class="composer-help" id="{{ include.id }}-help" role="status">Your draft stays in this browser. You send it from your own mail.</p>
+  </div>
+</form>

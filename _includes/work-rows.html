@@ -1,0 +1,15 @@
+<ol class="work">
+  {% for item in site.data.work.selected %}{% assign w = site.data.pages[item.url] %}
+  <li><a class="work-row" href="{{ item.url | relative_url }}">
+    {% include figure.html fig=w.line live=true %}
+    <span class="work-text">
+      <span class="work-meta">{{ item.meta }}</span>
+      <span class="work-title">{{ item.title }}</span>
+    </span>
+    <span class="work-below">
+      <span class="work-sum">{{ item.summary }}</span>
+      <span class="work-note">{{ w.note }}</span>
+    </span>
+  </a></li>
+  {% endfor %}
+</ol>

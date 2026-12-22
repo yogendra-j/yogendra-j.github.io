@@ -1,0 +1,9 @@
+---
+layout: default
+---
+<div class="plain">
+  <h1 class="big">Archive</h1>
+  {% assign posts = site.posts | where_exp: 'post', 'post.hidden != true' %}
+  {% assign years = posts | group_by_exp: 'post', "post.date | date: '%Y'" %}
+  {% for y in years %}<h2 class="year">{{ y.name }}</h2>{% include post-rows.html posts=y.items %}{% endfor %}
+</div>

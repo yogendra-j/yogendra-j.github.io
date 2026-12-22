@@ -1,0 +1,10 @@
+<ol class="posts">
+  {% for post in include.posts %}{% assign w = site.data.pages[post.url] | default: site.data.pages.default %}
+  <li><a href="{{ post.url | relative_url }}">
+    <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%b %Y' }}</time>
+    <span class="posts-title">{{ post.title }}</span>
+    {% if include.desc %}<span class="posts-desc">{{ post.description | strip_html | escape }}</span>{% endif %}
+    {% include figure.html fig=w.line class="fig-row" run=true %}
+  </a></li>
+  {% endfor %}
+</ol>

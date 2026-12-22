@@ -8,14 +8,4 @@ order: 2
 ---
 
 {% assign posts = site.posts | where_exp: 'post', 'post.hidden != true' %}
-<ol class="post-index">
-  {% for post in posts %}
-    <li>
-      <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%b %Y' }}</time>
-      <div>
-        <a href="{{ post.url | relative_url }}">{{ post.title }}</a>
-        <p>{{ post.description | strip_html | escape }}</p>
-      </div>
-    </li>
-  {% endfor %}
-</ol>
+{% include post-rows.html posts=posts desc=true %}

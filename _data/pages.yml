@@ -1,0 +1,87 @@
+# Per page: which figure the line draws, a short note about it, and questions a visitor can send with one tap.
+# Keys are page URLs. Posts without an entry get the plain loop and the default openers.
+default:
+  line: loop
+  openers:
+    - "We're hiring, and "
+    - "I'm building something with agents and "
+    - "I have a backend problem: "
+    - "No question, just saying hi."
+
+/projects/ai-workflow-platform/:
+  line: nested
+  note: A loop inside a loop. Pausing a run in there is the hard part.
+  openers:
+    - "How do you pause a run inside a nested loop and pick it up again?"
+    - "What broke when you moved to the newer model API?"
+    - "How do you keep a rate limit global across instances?"
+
+/projects/agent-orchestrator/:
+  line: five
+  note: Five engineers, one session each.
+  openers:
+    - "How do you stop an agent from editing files while it explores?"
+    - "Why did you delete the engineer wrappers?"
+    - "Could I run something like this on my own repo?"
+
+/projects/agent-benchmark/:
+  line: laps
+  note: "Four rounds: questions, spec, build, fixes."
+  openers:
+    - "Which agent would you pick for a codebase like ours?"
+    - "How did you keep the agents from finding the answer in git?"
+    - "Would you change anything if you ran it again?"
+
+/posts/the-verification-loop-that-actually-scales/:
+  line: eight
+  openers:
+    - "How do you deal with flaky screenshots?"
+    - "How long does a human scan of the images take you?"
+
+/posts/Building-an-Agent-Orchestrator-for-OpenCode/:
+  line: five
+  openers:
+    - "How do the engineers survive a restart?"
+    - "Why two model families, one to write and one to review?"
+
+/posts/Redis-Caching-Patterns-I-Actually-Use/:
+  line: spiral
+  openers:
+    - "We keep getting stampedes on one key. Can I describe it?"
+    - "When would you skip caching completely?"
+
+/posts/Designing-Idempotent-APIs-for-Reliable-Backends/:
+  line: replay
+  openers:
+    - "How long do you keep idempotency keys around?"
+    - "We have duplicate jobs in production. Can I describe it?"
+
+/posts/Database-Isolation-Levels-MySQL-vs-PgSQL/:
+  line: braid
+  openers:
+    - "Do you reach for Serializable or for explicit locks?"
+    - "I think we're losing updates in MySQL. Can I describe it?"
+
+/posts/Streamlining-Union-Types-in-TypeScript-for-Better-Code-Clarity/:
+  line: fork
+  openers:
+    - "I have a type that got out of hand. Can I show you?"
+    - "Where do you stop with unions and just use a flag?"
+
+/posts/Setting-up-new-Typescipt-Node-proejct-in-2024/:
+  line: steps
+  openers:
+    - "What would you change in this setup today?"
+    - "Something in the setup didn't work for me: "
+
+/posts/Delete-duplicate-files-from-google-drive/:
+  line: twice
+  openers:
+    - "The script didn't work for me: "
+    - "Would this work on a shared drive?"
+
+/posts/Finding-Nearby-Locations-Fast-A-Geohashing-Guide-with-Python/:
+  line: zorder
+  openers:
+    - "When would you use PostGIS instead?"
+    - "I'm building a nearby search. Can I describe it?"
