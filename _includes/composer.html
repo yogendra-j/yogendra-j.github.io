@@ -5,7 +5,9 @@
     <textarea id="{{ include.id }}-text" rows="1" placeholder="{{ include.placeholder | default: 'write anything' }}" autocomplete="off" aria-describedby="{{ include.id }}-help"></textarea>
   </div>
   <div class="composer-under">
-    <ul class="openers" aria-label="Ways to start"></ul>
+    <ul class="openers" aria-label="Ways to start">
+      {% assign own = site.data.pages[page.url] | default: site.data.pages.default %}{% for o in own.openers %}<li><button type="button" data-start="{{ o | escape }}">{{ o | strip }}{% assign last = o | slice: -1 %}{% if last == ' ' %} &hellip;{% endif %}</button></li>{% endfor %}
+    </ul>
     <div class="composer-actions">
       <a class="btn" data-send="mail" href="mailto:{{ site.social.email }}">{% include icon.html name="mail" %}<span>Open in mail app</span></a>
       <a class="btn" data-send="gmail" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to={{ site.social.email }}" target="_blank" rel="noopener">{% include icon.html name="gmail" %}<span>Open in Gmail</span></a>
@@ -15,3 +17,4 @@
     <p class="composer-help" id="{{ include.id }}-help" role="status">Your draft stays in this browser. You send it from your own email.</p>
   </div>
 </form>
+<script>window.Line && Line.composer(document.currentScript.previousElementSibling)</script>

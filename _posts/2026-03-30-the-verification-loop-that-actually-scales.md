@@ -8,7 +8,6 @@ description: >-
 sitemap:
   priority: 0.85
   changefreq: weekly
-mermaid: true
 image:
   path: /assets/img/og/posts/verification-loop.jpg
   alt: "AI Coding Agent Verification: Batch E2E Screenshots, Not Browsers"
@@ -25,20 +24,7 @@ So for day-to-day checks I went back to something simpler: **screenshots from E2
 
 ## Browser-in-the-loop vs batch E2E screenshots
 
-```mermaid
-flowchart LR
-  subgraph slow["Browser-in-the-loop"]
-    A1[Agent edits] --> B1[LLM + browser tool]
-    B1 --> C1[Navigate and assert]
-    C1 --> B1
-  end
-  subgraph fast["Batch E2E screenshots"]
-    A2[Agent edits] --> D2[Playwright E2E]
-    D2 --> E2[PNG per step]
-    E2 --> F2[Pixel diff vs baseline]
-    F2 --> G2[CI and human scan]
-  end
-```
+{% include charts/browser-vs-batch.html %}
 
 The browser path still wins for **exploration**, one-off reproduction, and "what does this screen do?" The batch path is what I use for **repeatable verification** while the agent iterates in a tight loop.
 
@@ -46,16 +32,7 @@ The browser path still wins for **exploration**, one-off reproduction, and "what
 
 It runs on a **fixed runner**: same viewport, seeded data, stable paths.
 
-```mermaid
-flowchart TD
-  S1[Agent changes code] --> S2[Run full E2E suite]
-  S2 --> S3[Write screenshots to stable paths]
-  S3 --> S4[Diff vs baselines]
-  S4 --> S5{Match?}
-  S5 -->|Yes| S6[CI green or review folder]
-  S5 -->|No| S7[Inspect diff or update baselines]
-  S7 --> S6
-```
+{% include charts/screenshot-loop.html %}
 
 1. The agent changes code. UI, logic, whatever the task needs.
 2. The full E2E suite runs. Playwright, isolated database, fixed ports.

@@ -1,18 +1,20 @@
 ---
 layout: default
 ---
+{% capture copy_button %}<button type="button" class="link" data-copy-code>{% include icon.html name="copy" %}<span>Copy</span></button>{% endcapture %}
+{% assign toc = content | contents %}
 {% assign info = site.data.pages[page.url] | default: site.data.pages.default %}
 {% assign mins = content | strip_html | number_of_words | divided_by: 200 | at_least: 1 %}
 <article>
   <header class="lead">
     <p class="lead-meta"><a href="{{ '/writing/' | relative_url }}">Writing</a> <time datetime="{{ page.date | date_to_xmlschema }}">{{ page.date | date: '%-d %B %Y' }}</time>{% if page.last_modified_at %} <span>Updated {{ page.last_modified_at | date: '%B %Y' }}</span>{% endif %} <span>{{ mins }} min read</span></p>
     <h1>{{ page.title }}</h1>
-    {% include figure.html fig=info.line live=true class="fig-lead" %}
+    {% include figure.html fig=info.line live=true now=true class="fig-lead" %}
   </header>
   <div class="read">
-    <nav class="toc" aria-label="On this page" hidden></nav>
+    {% if toc != '' %}<nav class="toc" aria-label="On this page"><ol>{{ toc }}</ol></nav>{% endif %}
     <div class="prose">
-{{ content }}
+{{ content | prose: copy_button }}
     </div>
   </div>
   <p class="filed">Filed under {% for tag in page.tags %}<a href="{% assign slug = tag | slugify %}{{ '/tags/' | append: slug | append: '/' | relative_url }}">{{ tag }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}</p>

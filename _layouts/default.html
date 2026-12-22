@@ -15,7 +15,7 @@ layout: compress
         <a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a>
       </nav>
     </header>
-    <a class="pull" data-write href="mailto:{{ site.social.email }}">{% include icon.html name="write" %}<span>Write to me</span></a>
+    <a class="pull{% if page.layout == 'home' %} is-hero{% endif %}" data-write href="mailto:{{ site.social.email }}">{% include icon.html name="write" %}<span>Write to me</span></a>
 
     <main id="main" tabindex="-1">
 {{ content }}
@@ -31,7 +31,5 @@ layout: compress
       </div>
     </dialog>
     <template id="icons">{% include icon.html name="copy" %}{% include icon.html name="check" %}</template>
-    <script type="application/json" id="openers">{{ info.openers | jsonify }}</script>
-    {% if page.mermaid %}<script type="application/json" id="mermaid-src">{{ site.data.origin.cors.mermaid.js | jsonify }}</script>{% endif %}
   </body>
 </html>

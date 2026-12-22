@@ -26,10 +26,13 @@
   <link rel="manifest" href="{{ icons }}site.webmanifest?v=2">
   <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ '/feed.xml' | relative_url }}">
 
-  <link rel="preload" href="{{ '/assets/fonts/anek-latin.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
-  <script defer src="{{ '/assets/js/line.js' | relative_url }}"></script>
-  <script defer src="{{ '/assets/js/site.js' | relative_url }}"></script>
+  <link rel="expect" href="#contact" blocking="render">{% comment %} first paint waits for the page body, so it never shows half a screen {% endcomment %}
+  {% assign v = site.time | date: '?v=%s' %}{% comment %} a new build never meets cached files from the last one; line.js is not deferred because the first screen draws with it {% endcomment %}
+  <link rel="stylesheet" href="{{ '/assets/css/anek.css' | relative_url }}{{ v }}">
+  {% if content contains '<code' %}<link rel="stylesheet" href="{{ '/assets/css/mono.css' | relative_url }}{{ v }}">{% endif %}
+  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}{{ v }}">
+  <script src="{{ '/assets/js/line.js' | relative_url }}{{ v }}"></script>
+  <script defer src="{{ '/assets/js/site.js' | relative_url }}{{ v }}"></script>
 
   {% include metadata-hook.html %}
   {% if jekyll.environment == 'production' and site.google_analytics.id != empty and site.google_analytics.id %}

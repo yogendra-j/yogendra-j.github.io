@@ -2,6 +2,16 @@
 // Without WebGL2 (or JavaScript) the SVG paths stay visible instead.
 (() => {
   'use strict';
+  // The stylesheets embed the fonts, but browsers still decode those a frame late, which shows as a flicker and a rewrap.
+  // Handing over the bytes makes them ready before the first layout. This script sits after the stylesheets for that reason.
+  try {
+    for (const s of document.styleSheets) if (/\/(anek|mono)\.css/.test(s.href)) for (const { style } of s.cssRules) {
+      const m = style.getPropertyValue('src').match(/base64,([^"')]+)/); if (!m) continue;
+      const get = (k) => style.getPropertyValue(k);
+      document.fonts.add(new FontFace(get('font-family').replace(/["']/g, ''), Uint8Array.from(atob(m[1]), (ch) => ch.charCodeAt(0)), { weight: get('font-weight'), stretch: get('font-stretch') || 'normal', unicodeRange: get('unicode-range') }));
+    }
+  } catch { /* the stylesheet version follows a moment later */ }
+
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let DS = 4; // css px between samples
   if (innerWidth < 760) DS = 1.7;
@@ -53,10 +63,10 @@
       const pr = this.pr = gl.createProgram();
       for (const [t, s] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) {
         const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
-        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
         gl.attachShader(pr, sh);
       }
-      gl.linkProgram(pr); gl.useProgram(pr);
+      gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) || 'no program');
+      gl.useProgram(pr);
       this.u = {}; for (const k of ['size', 'radius', 'total', 'spread', 'back', 'shift', 'tipLen', 'shadow', 'base', 'fleck', 'tip', 'shade']) this.u[k] = gl.getUniformLocation(pr, k);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       [['p', 2, 0], ['n', 2, 8], ['u', 1, 16], ['v', 1, 20]].forEach(([k, n, off]) => { const l = gl.getAttribLocation(pr, k); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 24, off); });
@@ -116,15 +126,15 @@
   class Cord {
     // shape(host) returns [X, Y, radius]
     constructor(host, shape, opt = {}) {
-      Object.assign(this, { host, shape, opt, live: false, n: 0, reveal: still.matches || opt.instant ? 1 : 0, idx: -1, pulled: null, cut: 0 });
+      Object.assign(this, { host, shape, opt, live: false, n: 0, follow: 0, idx: -1, pulled: null, cut: 0 });
       const c = this.canvas = document.createElement('canvas'); c.className = 'cord'; c.setAttribute('aria-hidden', 'true');
       this.painter = new Painter(c, opt.tone || MARIGOLD);
-      host.prepend(c); host.classList.add('has-cord');
-      c.addEventListener('webglcontextlost', () => { document.documentElement.classList.remove('cords'); c.remove(); this.dead = true; });
+      host.prepend(c);
+      c.addEventListener('webglcontextlost', () => { document.documentElement.classList.remove('cords'); host.classList.remove('has-cord'); c.remove(); this.dead = true; });
       this.frame = this.frame.bind(this);
       this.measure();
       new ResizeObserver(() => this.measure()).observe(host);
-      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (!this.seen && this.reveal > 0) this.reveal = 1; this.wake(this.reveal === 1); }, { rootMargin: '-8% 0px' }).observe(host);
+      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen && !this.met) { this.met = true; setTimeout(() => this.stir(), 350); } this.wake(); }, { rootMargin: '-8% 0px' }).observe(host);
       this.pointer();
     }
     measure() {
@@ -136,15 +146,27 @@
       this.dx = grow(this.dx); this.dy = grow(this.dy); this.vx = grow(this.vx); this.vy = grow(this.vy);
       this.hx = Float32Array.from(X); this.hy = Float32Array.from(Y); this.x = new Float32Array(n); this.y = new Float32Array(n);
       // same width, new height: the field grew a line, so let the cord travel there
-      if (on && !still.matches && this.w === w) for (let i = 0; i < Math.min(n, on); i++) { const ex = ox[i] - X[i], ey = oy[i] - Y[i]; if (Math.hypot(ex, ey) < 90) { this.dx[i] += ex; this.dy[i] += ey; } }
+      if (on && !still.matches && this.w === w) for (let i = 0; i < Math.min(n, on); i++) { const ex = ox[i] - X[i], ey = oy[i] - Y[i]; if (Math.hypot(ex, ey) < 90) { this.dx[i] += ex; this.dy[i] += ey; this.follow = 420; } }
       this.n = n; this.radius = radius; this.cut = n - 1; this.idx = -1; this.pulled = null;
       if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.painter.size(w, h); }
-      this.wake(true);
+      // paint in this same turn: sizing cleared the canvas, and the SVG line may only go once the cord is there
+      for (let i = 0; i < n; i++) { this.x[i] = X[i] + this.dx[i]; this.y[i] = Y[i] + this.dy[i]; }
+      this.paint(); this.host.classList.add('has-cord'); this.wake();
     }
-    wake(force) { if (this.live || this.dead || !(this.seen || force)) return; this.live = true; this.last = 0; requestAnimationFrame(this.frame); }
+    paint() { this.painter.draw(this.x, this.y, this.n, this.radius, this.opt.tip ? this.radius * 3.4 : 0); }
+    // a small ripple when the cord is first seen
+    stir() {
+      if (still.matches || !this.n || this.n > 2200) return;
+      this.calm = true;
+      const w = 48 / DS, c = Math.round(this.n * 0.12 + w * 3);
+      for (let j = Math.max(1, Math.round(c - w * 3)); j < Math.min(this.n - 1, c + w * 3); j++) { const q = (j - c) / w; this.vy[j] += this.radius * 0.035 * q * Math.exp(-0.5 * q * q) * 4 / DS; }
+      this.wake();
+    }
+    wake() { if (this.live || this.dead || !this.seen) return; this.live = true; this.last = 0; requestAnimationFrame(this.frame); }
     // push the cord near a sample; it runs off along the cord in both directions
     pulse(i, amp, wide = 9) {
       if (still.matches || !this.n) return;
+      this.calm = false;
       i = Math.max(4, Math.min(this.n - 4, Math.round(i)));
       const a = Math.max(0, i - 1), b = Math.min(this.n - 1, i + 1), tx = this.hx[b] - this.hx[a], ty = this.hy[b] - this.hy[a], l = Math.hypot(tx, ty) || 1;
       for (let j = Math.max(1, i - wide * 3); j < Math.min(this.n - 1, i + wide * 3); j++) { const f = amp * Math.exp(-0.5 * ((j - i) / wide) ** 2); this.dx[j] += -ty / l * f; this.dy[j] += tx / l * f; }
@@ -158,7 +180,7 @@
       h.addEventListener('pointermove', (e) => {
         const [x, y] = at(e);
         if (this.idx >= 0 || this.pulled) { this.px = x; this.py = y; this.moved = Math.max(this.moved, Math.hypot(x - this.sx, y - this.sy)); this.wake(); return; }
-        if (e.pointerType === 'mouse' && this.reveal >= 1 && !still.matches) {
+        if (e.pointerType === 'mouse' && !still.matches) {
           const i = this.near(x, y, this.radius + 16);
           if (had && i >= 0) {
             const mx = Math.max(-9, Math.min(9, x - lx)), my = Math.max(-9, Math.min(9, y - ly));
@@ -171,7 +193,7 @@
       });
       h.addEventListener('pointerleave', () => { had = false; });
       h.addEventListener('pointerdown', (e) => {
-        if (e.button || still.matches || this.reveal < 1 || e.target.closest('a,button,textarea,label')) return;
+        if (e.button || still.matches || e.target.closest('a,button,textarea,label')) return;
         const [x, y] = at(e), i = this.near(x, y, this.radius + (e.pointerType === 'mouse' ? 12 : 20)); if (i < 0) return;
         if (e.pointerType !== 'mouse' && !this.atTip(i)) { this.pulse(i, 16, 12); return; } // a finger plucks it; scrolling stays free
         e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('grabbing');
@@ -185,23 +207,22 @@
       h.addEventListener('touchstart', (e) => { const t = e.touches[0], r = h.getBoundingClientRect(); if (!still.matches && !e.target.closest('a,button,textarea,label') && this.atTip(this.near(t.clientX - r.left, t.clientY - r.top, this.radius + 20))) e.preventDefault(); }, { passive: false });
     }
     step() {
-      const { dx, dy, vx, vy, n, idx } = this, c = 0.82, k = 0.0005, g = 0.9975; let e = 0;
+      const { dx, dy, vx, vy, n, idx } = this, c = 0.82, k = 0.0005, g = this.follow > 0 ? 0.985 : this.calm ? 0.994 : 0.9975, f = this.follow-- > 0 ? 0.988 : 1; let e = 0; // follow: catch up quickly with a field that grew
       for (let i = 1; i < n - 1; i++) {
         vx[i] = (vx[i] + c * 0.5 * (dx[i - 1] + dx[i + 1] - 2 * dx[i]) - k * dx[i]) * g;
         vy[i] = (vy[i] + c * 0.5 * (dy[i - 1] + dy[i + 1] - 2 * dy[i]) - k * dy[i]) * g;
       }
       for (let i = 1; i < n - 1; i++) { // a little stiffness keeps ripples smooth
         vx[i] += 0.02 * (vx[i - 1] + vx[i + 1] - 2 * vx[i]); vy[i] += 0.02 * (vy[i - 1] + vy[i + 1] - 2 * vy[i]);
-        dx[i] += vx[i]; dy[i] += vy[i]; const a = Math.abs(dx[i]) + Math.abs(dy[i]) + 8 * (Math.abs(vx[i]) + Math.abs(vy[i])); if (a > e) e = a;
+        dx[i] = dx[i] * f + vx[i]; dy[i] = dy[i] * f + vy[i]; const a = Math.abs(dx[i]) + Math.abs(dy[i]) + 8 * (Math.abs(vx[i]) + Math.abs(vy[i])); if (a > e) e = a;
       }
       if (idx > 0) for (let j = Math.max(1, idx - 5); j < Math.min(n - 1, idx + 6); j++) { dx[j] = this.px - this.hx[idx]; dy[j] = this.py - this.hy[idx]; vx[j] = vy[j] = 0; } // held between two fingers, not on a pin
       return e;
     }
     frame(t) {
       if (this.dead) return;
-      const real = Math.min(0.3, this.last ? (t - this.last) / 1000 : 0.016), dt = Math.min(0.034, real); this.last = t;
+      const dt = Math.min(0.034, this.last ? (t - this.last) / 1000 : 0.016); this.last = t;
       const { hx, hy, dx, dy, x, y, n } = this; let busy = 0;
-      if (this.seen && this.reveal < 1) { this.reveal = Math.min(1, this.reveal + real / (this.opt.slow || 1.5)); }
       if (!still.matches) for (let s = Math.max(1, Math.round(dt * 780)); s--;) busy = this.step(); else { dx.fill(0); dy.fill(0); }
       const last = n - 1;
       if (this.pulled) {
@@ -219,10 +240,8 @@
         const p = this.pulled, m = Math.max(1, last - cut), ax = x[cut], ay = y[cut], tx = (x[cut] - x[cut - 6]) / 6, ty = (y[cut] - y[cut - 6]) / 6, lead = Math.min(m, 90);
         for (let j = 1; j <= m; j++) { const f = j / m, s = Math.exp(-3.2 * j / lead) * (1 - f) * j; x[cut + j] = ax + (p.x - ax) * f + tx * s; y[cut + j] = ay + (p.y - ay) * f + ty * s; }
       }
-      const q = this.reveal, ease = q < 0.5 ? 2 * q * q : 1 - 2 * (1 - q) * (1 - q);
-      this.painter.draw(x, y, Math.round(n * ease), this.radius, this.opt.tip ? this.radius * 3.4 : 0);
-      if (this.opt.after) this.opt.after(this);
-      if (this.seen && (busy > 0.03 || this.reveal < 1 || this.idx >= 0)) requestAnimationFrame(this.frame); else { this.live = false; if (busy <= 0.03) { this.vx.fill(0); this.vy.fill(0); } }
+      this.paint();
+      if (this.seen && (busy > 0.03 || this.idx >= 0)) requestAnimationFrame(this.frame); else { this.live = false; if (busy <= 0.03) { this.vx.fill(0); this.vy.fill(0); } }
     }
   }
 
@@ -272,5 +291,44 @@
     }
   }
 
-  window.Line = { step: DS, Cord, Pull, trace, bez, still, MARIGOLD, MAROON };
+  // from the last point, sweep down the right side and run back left under a field
+  function tail(X, Y, host, area, right) {
+    const r = host.getBoundingClientRect(), a = area.getBoundingClientRect(), w = host.clientWidth, xr = Math.min(w * right, w - 16), x0 = a.left - r.left, y = a.bottom - r.top + (innerWidth < 760 ? 11 : 20), px = X[X.length - 1], py = Y[Y.length - 1], drop = y - py, R = Math.min(110, drop * 0.42, w * 0.2);
+    bez(X, Y, px + (xr - px) * 0.75, py - (py > 0 ? R * 0.35 : -R * 0.5), xr, py + drop * 0.12, xr, y - R);
+    bez(X, Y, xr, y - R * 0.45, xr - R * 0.55, y, xr - R, y);
+    X.push(x0); Y.push(y);
+  }
+
+  // The page calls these from small inline scripts while it is still being parsed, so the first paint is already the settled one.
+  const build = (host, shape, opt) => { if (host.cord) return host.cord; try { return host.cord = new Cord(host, shape, opt); } catch { document.documentElement.classList.remove('cords'); return null; } };
+  function figure(fig) {
+    const path = fig.querySelector('.fig-line');
+    return build(fig, (h) => {
+      let [X, Y] = trace(path, h); const w = h.clientWidth, keep = X.map((x) => x > -50 && x < w + 50), a = Math.max(0, keep.indexOf(true) - 1), b = keep.lastIndexOf(true) + 2;
+      X = X.slice(a, b); Y = Y.slice(a, b); if (X[0] > -40) { X.unshift(-50); Y.unshift(Y[0]); } if (X[X.length - 1] < w + 40) { X.push(w + 50); Y.push(Y[Y.length - 1]); }
+      return [X, Y, parseFloat(getComputedStyle(h).getPropertyValue('--r')) || 9];
+    }, { tone: fig.closest('.end') ? MAROON : MARIGOLD });
+  }
+  function hero(el) {
+    const path = el.querySelector('.hero-name .fig-line'), area = el.querySelector('textarea');
+    const cord = build(el, (h) => {
+      const [X, Y] = trace(path, h); // run in from the edge of the window
+      if (X[0] > -20) { X.unshift(-30); Y.unshift(Y[0] + 4); }
+      tail(X, Y, h, area, innerWidth > 1000 ? 0.955 : 0.965);
+      return [X, Y, Math.max(4, Math.min(11.5, h.clientWidth * 0.0072))];
+    }, { tip: true, gain: 7 });
+    if (cord) new ResizeObserver(() => cord.measure()).observe(area.form); // the field also moves when the buttons under it appear
+  }
+  // put a draft into a composer: its text, the size of the type, which buttons show, the height
+  function fill(form, draft) {
+    const area = form.querySelector('textarea');
+    if (area.value !== draft) area.value = draft;
+    form.classList.toggle('has-text', !!draft.trim()); form.dataset.len = draft.length > 260 ? 'long' : draft.length > 90 ? 'mid' : '';
+    area.style.height = ''; if (area.scrollHeight > area.clientHeight + 2) area.style.height = area.scrollHeight + 'px';
+  }
+  const KEY = 'draft-to-yogendra';
+  const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+  function composer(form) { if (innerWidth < 760) form.querySelector('textarea').placeholder = 'type here'; fill(form, saved()); }
+
+  window.Line = { step: DS, Cord, Pull, tail, figure, hero, composer, fill, saved, KEY, still, MARIGOLD, MAROON };
 })();
