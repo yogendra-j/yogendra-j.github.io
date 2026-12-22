@@ -19,7 +19,7 @@ image:
 
 Browser MCPs and hosted browser APIs were my first answer to "did the agent's change work?" They held up until I worked with an agent that makes dozens of edits per session.
 
-The problem is not capability. It is **throughput**. Every navigation, hover, and pass through the app costs time and tokens. Thirty edits with a full browse after each one did not scale: verification fell behind the edit stream.
+The tools worked. The problem was **throughput**: every navigation, hover, and pass through the app costs time and tokens. Thirty edits with a full browse after each one did not scale: verification fell behind the edit stream.
 
 So for day-to-day checks I went back to something simpler: **screenshots from E2E tests, compared in CI**. Visual regression testing, without the model re-driving Chrome after every change. Verification becomes a batch job, not a browsing session. I run this against a lab app, but nothing about the pattern is specific to it.
 
@@ -98,7 +98,7 @@ Generate the first baseline with `pnpm exec playwright test --update-snapshots`,
 
 ## What it does not catch
 
-This layer catches **rendering** regressions: what landed on screen. It does not catch logic bugs that paint the right picture. Wrong number, right font: the screenshot passes. You still need unit tests, typecheck, and lint. Problems that barely move pixels, such as many accessibility issues or untested empty states, are outside this layer too.
+This layer catches **rendering** regressions: what landed on screen. It does not catch logic bugs that paint the right picture. If the number was already wrong when I approved the baseline, the screenshot passes. You still need unit tests, typecheck, and lint. Problems that barely move pixels, such as many accessibility issues or untested empty states, are outside this layer too.
 
 ## The failure that still bothers me
 
@@ -106,26 +106,25 @@ A slice was marked done: `pnpm check` green, screenshots produced, README galler
 
 The agent did not flag it. The automated gates did not flag it. The **saved screenshot** showed it, once a human treated the image as an artifact worth reading rather than a pass/fail bit.
 
-Then it got worse: a narrow workaround shipped instead of a layout fix, and it cleared the same gates. Without a human looking at the images, it would have gone out.
+Then it got worse: the first fix was a narrow workaround instead of a layout fix, and it cleared the same gates. Without a human looking at the images, it would have gone out.
 
 That is why manual screenshot review stays a merge gate for me. Automation says whether pixels match the baseline. It cannot say whether the baseline is right.
 
 ## If you try this
 
-It is not AI tooling. It is E2E with a human-readable artifact. The recurring cost is **baseline hygiene**: real UI work means reviewing diffs, approving new PNGs, and committing them, the same discipline as any snapshot workflow.
+This is ordinary E2E testing with images a person can check. The recurring cost is **baseline hygiene**: real UI work means reviewing diffs, approving new PNGs, and committing them, the same discipline as any snapshot workflow.
 
 What made it stick:
 
 - **Exact match (`threshold: 0`).** Slack in the threshold becomes slack in the process.
 - **Sequential runs.** I trade wall-clock time for an ordering I can reason about. Timing bugs love parallel suites. Sharding is a tradeoff, not a free speedup.
-- **An isolated database per run**, so state does not leak between tests.
+- **An isolated database per run**, so state does not leak between runs.
 - **Named, numbered paths**, so `agents/01-list.png` tells you what it is without opening it.
 
 ## The point
 
-Browser tools are built to *navigate* like a user. An agent doing bulk edits needs its outcomes *verified*, like any fast feedback loop. Pixels are the receipt, not the verdict.
-
-The shift for me was not giving up on browsers. It was admitting that verification throughput has to match edit throughput.
+Browser tools are built to *navigate* like a user. An agent doing bulk edits needs its outcomes *verified*, like any fast feedback loop.
+I still use browser tools. I just can't run one after every edit.
 
 ---
 

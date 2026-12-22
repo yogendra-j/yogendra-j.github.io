@@ -7,7 +7,7 @@ icon: fas fa-info-circle
 order: 3
 ---
 
-I've been in industry about five years. I started at Amazon as an SDE. For the last two years I've been a core engineer on an enterprise AI automation platform, working on the workflow engine, its queues and schedulers, the LLM integrations, and the product UI on top.
+I've been a software engineer for about five years. I started at Amazon. For the last two years I've been a core engineer on an enterprise AI automation platform, working on the workflow engine, its queues and schedulers, the LLM integrations, and the product UI on top.
 
 I studied at IIT Gandhinagar and IIT Guwahati. I also interview engineering candidates at [Incubyte](https://incubyte.co).
 
@@ -23,9 +23,9 @@ Product engineering
 : React and Next.js for the screens that make a complex backend usable: flow editors, run history, analytics.
 
 How I work
-: Test-first bug fixes, modules with in-memory test doubles, and a design doc before a contested change.
+: I write a failing test before I fix a bug, build modules I can test in memory, and write a design doc before a contested change.
 
-## If you read one thing
+## Where to start reading
 
 - [Designing idempotent APIs]({% post_url 2026-03-21-Designing-Idempotent-APIs-for-Reliable-Backends %}), on retries, lost responses, and what you need to store.
 - [MySQL vs PostgreSQL isolation levels]({% post_url 2024-05-26- Database Isolation Levels: MySQL vs PgSQL %}), on what concurrent transactions see, shown in two terminals.

@@ -122,12 +122,12 @@ Details that matter:
 
 ## 4. Negative caching
 
-If lookups for missing data are common (unknown user, unconfigured integration, absent feature flag), cache the miss. The helper above already does this when `load` returns `null`. Two rules:
+If lookups for missing data are common (unknown user, unconfigured integration, absent feature flag), cache the miss. The helper above caches `null` too, but with the same TTL as a hit. Two rules:
 
 - Give misses a shorter TTL than hits.
 - Delete the key on create, or the new record stays invisible until the miss expires.
 
-Negative caching also limits damage from callers that request random IDs. Without it, every request goes to the database.
+This only helps when the same missing ID is requested again. A caller sending random IDs still misses every time, so use rate limiting for that.
 
 ## 5. Hot keys
 

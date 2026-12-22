@@ -128,7 +128,7 @@ Cell size at the equator. Cell height stays the same at any latitude; cell width
 | 11 | 149 mm x 148 mm | |
 | 12 | 37 mm x 19 mm | |
 
-Odd lengths give roughly square cells. Even lengths give cells twice as wide as they are tall, because longitude gets the extra bit.
+At the equator, odd lengths give square cells, because longitude gets the extra bit. Even lengths split the bits equally, so cells are twice as wide as they are tall.
 
 ## The boundary problem: always query 9 cells
 
@@ -196,7 +196,7 @@ Checked against a brute-force haversine scan on 200,000 random points around Lon
 | High latitudes | Cells get narrow, so a fixed precision covers less width | Choose precision per query latitude, as `precision_for` does |
 | Antimeridian and poles | Longitude wraps, latitude clamps | Wrap and clamp in the neighbor calculation |
 | Moving objects | Every location update moves a point between cells | Use a store with cheap updates (a Redis sorted set), and expire stale positions |
-| Nearest-k queries | A fixed radius returns too many or zero results | Grow the ring of cells until you have k results, then sort by distance |
+| Nearest-k queries | A fixed radius returns too many or zero results | Grow the ring of cells until the nearest unsearched cell is farther away than your kth result |
 
 ## In production: use what already exists
 

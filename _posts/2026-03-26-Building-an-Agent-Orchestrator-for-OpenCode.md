@@ -3,13 +3,13 @@ title: Building an Agent Orchestrator for OpenCode and Claude Code
 date: 2026-03-26 00:00:00 +0530
 categories: [ai, developer-tools]
 tags: [opencode, claude-code, agents, orchestration, typescript]
-description: How I built an OpenCode plugin that runs persistent Claude Code engineers, enforces read-only modes in code, and why I deleted two agent layers along the way.
+description: How I built an OpenCode plugin that runs persistent Claude Code engineers, how it restricts writes in code, and why I deleted two agent layers along the way.
 image:
   path: /assets/img/og/posts/agent-orchestrator.jpg
   alt: "Building an Agent Orchestrator for OpenCode and Claude Code"
 ---
 
-This post walks through `claude-opencode-subagents`, an OpenCode plugin I built that lets one manager agent delegate work to five persistent Claude Code sessions. You will see how roles map to tool permissions, how read-only exploration is enforced in the SDK callback, how state survives restarts, and which parts of the first design I removed and why.
+This post walks through `claude-opencode-subagents`, an OpenCode plugin I built that lets one manager agent delegate work to five persistent Claude Code sessions. It covers tool permissions, read-only exploration, surviving restarts, and the parts of my first design I deleted.
 
 The source is private. The numbers below come from its git history: 244 commits between 22 March and 26 April 2026, 96 tagged releases (v0.1.2 to v0.1.100), and 373 Vitest tests across 17 files, run in CI alongside lint, knip, typecheck, and build. The shorter case study is on the [project page]({{ '/projects/agent-orchestrator/' | relative_url }}).
 
@@ -48,7 +48,7 @@ Engineers run in `explore`, `implement`, or `verify` mode. Explore is read-only,
 restrictWriteTools: input.mode === 'explore' || (workerCaps?.restrictWriteTools ?? false),
 ```
 
-BrowserQA sets `restrictWriteTools: true` in its capabilities, so it can never write, and dispatching it in `implement` mode throws before a session starts. The adapter then checks every tool call:
+BrowserQA sets `restrictWriteTools: true` in its capabilities, so its write tools are always blocked, and dispatching it in `implement` mode throws before a session starts. The adapter then checks every tool call:
 
 ```ts
 if (restrictWrites && isWriteTool(toolName, toolInput)) {
@@ -109,7 +109,7 @@ Parallelism stops at the worktree. On day two I deleted a worktree coordinator t
 
 From 25 March to 16 April, every engineer had two layers. The CTO called OpenCode's `task()` to start a wrapper subagent named Tom, which ran on its own model and called a `claude` bridge tool, which drove the Claude Code session. Planning went through a third wrapper, the architect (renamed `team-planner` the same day), whose job was to call `plan_with_team` so its progress showed in the OpenCode UI.
 
-That meant two model hops per assignment. The wrapper re-wrote the CTO's assignment before Claude saw it, and undo had to rewind both the wrapper session and the Claude session.
+That meant two model hops per assignment. The wrapper rewrote the CTO's assignment before Claude saw it, and undo had to rewind both the wrapper session and the Claude session.
 
 On 16 April I added `dispatch_engineer`, which takes `goal`, `mode`, and optional `context`, `deliverable`, `constraints`, `verification`, and `references`, and renders them as labeled sections straight into the Claude prompt. The CTO stopped routing engineers through wrappers that day. On 17 April I removed the remaining wrapper agents (planner, BrowserQA, reviewer) and the `claude` tool; that commit alone deleted 457 lines. `plan_with_team` became a CTO tool that streams the lead, challenger, and synthesis events as tool metadata, which covered the UI reason the architect existed for.
 

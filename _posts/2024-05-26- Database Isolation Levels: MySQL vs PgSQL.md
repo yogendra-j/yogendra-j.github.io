@@ -21,7 +21,7 @@ Everything below is for InnoDB, not every MySQL storage engine. All three experi
 | Snapshot at Read Committed | Fresh snapshot per consistent read | Fresh snapshot per statement |
 | Snapshot at Repeatable Read | Taken at the first consistent read, not at `START TRANSACTION` | Taken at the first statement that is not transaction control |
 | Read Uncommitted | Real dirty reads | Behaves as Read Committed |
-| Serializable mechanism | Locks: with autocommit off, plain `SELECT` becomes `SELECT ... FOR SHARE` | Serializable Snapshot Isolation: no extra locks, aborts on dangerous patterns |
+| Serializable mechanism | Locks: with autocommit off, plain `SELECT` becomes `SELECT ... FOR SHARE` | Serializable Snapshot Isolation: no blocking locks, aborts on dangerous patterns |
 
 Frameworks and connection pools often override the default, so check the session you actually run on:
 
@@ -64,7 +64,7 @@ The standard defines levels by which anomalies they forbid. Implementations may 
 | Repeatable Read | Not possible | Not possible | Allowed (not in PG) | Possible |
 | Serializable | Not possible | Not possible | Not possible | Not possible |
 
-The table leaves out the anomaly that causes the most production bugs: the **lost update**. The standard's anomaly list does not cover it, and this is where the two engines diverge.
+The table leaves out the **lost update**. The standard's anomaly list does not cover it, and this is where the two engines diverge.
 
 ## Experiment 1: the lost update
 
@@ -93,7 +93,7 @@ Why InnoDB does this: plain `SELECT` reads the snapshot, but `UPDATE`, `DELETE`,
 
 Fixes, in order of preference:
 
-1. Do the arithmetic in SQL: `UPDATE accounts SET balance = balance - 30 WHERE id = 1;` Both engines evaluate this against the current row, so it is safe at any level.
+1. Do the arithmetic in SQL: `UPDATE accounts SET balance = balance - 30 WHERE id = 1;` Both engines evaluate this against the current row, so no withdrawal is lost. At PostgreSQL Repeatable Read or above, it can still abort and need a retry.
 2. Lock what you read. `SELECT ... FOR UPDATE` serializes the read-modify-write on that row.
 3. Add a version column and check it: `UPDATE ... SET balance = 70, version = version + 1 WHERE id = 1 AND version = 7;` and treat zero affected rows as a conflict.
 4. Run at PostgreSQL Repeatable Read or Serializable, and retry on failure.
@@ -150,7 +150,7 @@ Both Serializable implementations protect the invariant, through different mecha
 
 ## Retrying correctly
 
-Serializable and PostgreSQL Repeatable Read are only correct if the application retries.
+Serializable and PostgreSQL Repeatable Read can abort a transaction, so the application has to retry it.
 
 | Error | Meaning | Action |
 | --- | --- | --- |
@@ -190,7 +190,7 @@ In `psql`, use `BEGIN TRANSACTION ISOLATION LEVEL ...`. In `mysql`, run `SET TRA
 - Read-modify-write in application code is a lost update at both defaults. Use atomic `UPDATE`, `FOR UPDATE`, or a version column.
 - In InnoDB Repeatable Read, snapshot reads and writes see different data. Do not decide on one and act with the other.
 - Invariants across rows (quotas, on-call rules, double booking) need Serializable, explicit locks, or a constraint. Repeatable Read is not enough in either engine.
-- Anything above Read Committed needs a whole-transaction retry loop that also handles MySQL `1205` correctly.
+- Retry the whole transaction on serialization failures and deadlocks. Deadlocks happen at Read Committed too. On MySQL `1205`, roll back before you retry.
 
 ## References
 

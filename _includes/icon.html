@@ -1,0 +1,2 @@
+{%- comment -%} name: key in _data/icons.yml. Decorative: always sits beside a text label {%- endcomment -%}
+<svg class="icon icon-{{ include.name }}" viewBox="0 0 {% if include.name == 'mark' %}64 64{% else %}24 24{% endif %}" aria-hidden="true" focusable="false">{{ site.data.icons[include.name] }}</svg>

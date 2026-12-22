@@ -4,7 +4,7 @@ date: 2024-04-28 00:00:00 +0530
 categories: [init, node]
 tags: [typescript, nodejs, pnpm, eslint, vitest, prettier, project-setup]
 description: >-
-  Node 24 runs .ts files directly, so a TypeScript project needs no ts-node: tsc only type-checks, plus native --watch, ESLint flat config, Vitest, and pnpm.
+  Node 24 runs .ts files directly, so a TypeScript project needs no ts-node: tsc only type-checks, plus native watch mode, ESLint flat config, Vitest, and pnpm.
 redirect_from:
   - /posts/Setting-up-new-Typescipt-Node-proejct-in-2024/
 image:
@@ -190,6 +190,7 @@ A service can run its `.ts` files directly in production. A **library** cannot: 
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "declaration": true,
     "rootDir": "src",
     "outDir": "dist",
     "sourceMap": true
@@ -204,7 +205,7 @@ Then `tsc -p tsconfig.build.json` writes `dist/`, with `./greet.ts` imports rewr
 
 Native type stripping has limits. Use [tsx](https://tsx.is/) (`pnpm add -D tsx`, then `tsx watch src/main.ts`) when you need:
 
-- enums, decorators, or parameter properties, for example in an existing NestJS-style codebase
+- enums, parameter properties, or decorators. tsx does not emit decorator metadata, which NestJS injection relies on, so build a NestJS app with `tsc` or SWC instead
 - `paths` aliases from `tsconfig.json`, which Node does not read
 - extensionless imports
 - a Node version older than 22.18

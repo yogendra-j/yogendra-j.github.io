@@ -143,9 +143,11 @@ export async function withIdempotency(
     return result;
   } catch (err) {
     await tx.query("ROLLBACK");
-    // Nothing was committed, so free the key and let the client retry.
+    // Free the key so the client can retry. The status check protects a COMMIT
+    // that succeeded but whose reply was lost.
     await db.query(
-      `DELETE FROM idempotency_keys WHERE client_id = $1 AND idempotency_key = $2`,
+      `DELETE FROM idempotency_keys
+        WHERE client_id = $1 AND idempotency_key = $2 AND status = 'in_progress'`,
       [clientId, key],
     );
     throw err;
@@ -171,7 +173,7 @@ This is the most common case. The retry finds a `completed` row with the same ha
 
 ### The process crashed mid-request
 
-Because the work and the `completed` update share a transaction, a crash rolls both back. The key stays `in_progress` with an expired lease. Let a retry reclaim it:
+Because the work and the `completed` update share a transaction, a crash rolls both back. The key stays `in_progress` with an expired lease. The handler above keeps returning `409` for that key, so in production let a retry reclaim it first:
 
 ```sql
 UPDATE idempotency_keys
@@ -198,7 +200,7 @@ Store deterministic outcomes: success, validation errors, and business rule reje
 
 ### Retention window
 
-Keep keys longer than the longest realistic retry window, including client backoff, queue redelivery, and offline mobile clients. Stripe documents a 24-hour window. A retry after expiry executes again, so state the window in the API contract. Purge with a scheduled `DELETE ... WHERE expires_at < now()`.
+Keep keys longer than the longest realistic retry window, including client backoff, queue redelivery, and offline mobile clients. Stripe documents a 24-hour window. A retry after expiry executes again, so state the window in the API contract. Purge with a scheduled `DELETE ... WHERE expires_at < now()`. The handler above does not check `expires_at`, so an expired key keeps replaying until the purge removes it.
 
 ### The client generates a new key per attempt
 

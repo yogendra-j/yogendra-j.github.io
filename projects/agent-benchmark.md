@@ -1,11 +1,11 @@
 ---
 layout: page
-title: "Coding Agent Benchmark on Real Shipped Features"
-description: "A private benchmark that replays shipped PRs through a product-owner loop to compare coding agents on completeness, feedback recovery, cost, and time."
+title: "Coding agent benchmark on real shipped features"
+description: "I had coding agents rebuild 11 features that had already shipped in one production codebase, then compared completeness, fixes after feedback, cost, and time."
 permalink: /projects/agent-benchmark/
 ---
 
-Which coding agent should a team use for feature work in a large production codebase? This benchmark answers that by replaying features that already shipped, so the correct result is known.
+Which coding agent should a team use for feature work in a large production codebase? I tested that on one codebase by replaying features that had already shipped, so I knew what the finished work looked like.
 
 **Scope:** 11 tasks, 5 agent and model lanes, one private client codebase (task details stay private) &nbsp;·&nbsp; **Stack:** Bash, Python, git, Postgres, headless agent CLIs
 
@@ -48,11 +48,11 @@ Design decisions:
 | Signal | How |
 | --- | --- |
 | Completeness | Every layer of the real PR built, client included |
-| Correctness | The agent's server tests, run on its copy |
+| Server tests | The agent's own tests, run on its copy |
 | Loops to green | Feedback rounds until complete with passing tests |
 | Cost and time | CLI-reported cost and wall-clock, summed over rounds |
 
-The three largest tasks (real PRs of roughly 80 to 130 files) produced the ranking:
+The three largest tasks were real PRs of roughly 80 to 130 files. This is how the agents did on them:
 
 | Lane | Complete | Cost, 3 tasks | Wall-clock |
 | --- | --- | --- | --- |
@@ -65,11 +65,11 @@ A fifth lane, GLM-5.2 in Claude Code, hit provider usage caps on two of the thre
 
 ## What I learned
 
-1. **Small tasks do not separate agents.** On the eight smaller tasks, every lane that ran them converged in about one feedback round. Only large, multi-concern features produced a ranking.
+1. **The small tasks did not separate the agents.** On the eight smaller tasks, every lane that ran them converged in about one feedback round. Only large, multi-concern features produced a ranking.
 2. **The common failure is under-scoping, not broken code.** One lane wrote hundreds of passing server tests and no UI, and skipped the client again after feedback asking for it. A green suite says nothing about a missing layer.
 3. **Measure cost per complete feature, not per run.** The cheapest lane was cheap because it shipped less. Among lanes that finished everything, cost varied about 3.4x, and the cheapest was also the fastest.
-4. **The harness changes the result.** On the one task both GLM lanes finished, Claude Code built the full client on the first pass. Pi built it only after feedback.
-5. **Recovery matters as much as the first pass.** One lane shipped a missing sub-feature on one task and a non-compiling server on another, then fixed both in one round each. Loops to green tell you more than a first-pass score.
+4. **The harness can change the result.** On the one task both GLM lanes finished, Claude Code built the full client on the first pass. Pi built it only after feedback.
+5. **Recovery matters as much as the first pass.** One lane left out a sub-feature on one task and shipped a server that did not compile on another, then fixed each in one round. Loops to green tell you more than a first-pass score.
 
 ## Limitations
 

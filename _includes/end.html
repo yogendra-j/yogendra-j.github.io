@@ -6,16 +6,16 @@
   </div>
   <div class="end-in">
     <div>
-      <p class="end-lead">{% if page.layout == 'post' %}Questions, corrections, a similar problem of your own. Pick one or write your own.{% elsif include.info.note %}Ask about this project, or anything else.{% else %}It comes straight to my inbox. A line is enough.{% endif %}</p>
+      <p class="end-lead">{% if page.layout == 'post' %}Questions, corrections, or a similar problem you’ve run into. Pick one or write your own.{% elsif include.info.note %}Ask about this project, or anything else.{% else %}It comes straight to my inbox. A line is enough.{% endif %}</p>
       <ul class="openers openers-big">
         {% for o in include.info.openers %}<li><a data-write data-opener="{{ o | escape }}" href="mailto:{{ site.social.email }}?body={{ o | url_encode | replace: '+', '%20' }}">{{ o | strip }}{% assign last = o | slice: -1 %}{% if last == ' ' %}<span aria-hidden="true"> &hellip;</span>{% endif %}</a></li>{% endfor %}
       </ul>
     </div>
     <dl class="reach">
-      <div><dt>Email</dt><dd><a href="mailto:{{ site.social.email }}">{{ site.social.email }}</a> <button type="button" class="link" data-copy="{{ site.social.email }}">Copy</button></dd></div>
-      <div><dt>LinkedIn</dt><dd><a href="{{ site.author_profile.linkedin }}">in/yogendra-jaiswal</a></dd></div>
-      <div><dt>GitHub</dt><dd><a href="{{ site.author_profile.github }}">yogendra-j</a></dd></div>
+      <div><dt>Email</dt><dd><a href="mailto:{{ site.social.email }}">{% include icon.html name="mail" %}{{ site.social.email }}</a> <button type="button" class="link" data-copy="{{ site.social.email }}">{% include icon.html name="copy" %}<span>Copy</span></button></dd></div>
+      <div><dt>LinkedIn</dt><dd><a href="{{ site.author_profile.linkedin }}">{% include icon.html name="linkedin" %}in/yogendra-jaiswal</a></dd></div>
+      <div><dt>GitHub</dt><dd><a href="{{ site.author_profile.github }}">{% include icon.html name="github" %}yogendra-j</a></dd></div>
     </dl>
   </div>
-  <p class="end-small"><span>&copy; {{ 'now' | date: '%Y' }} {{ site.social.name }}</span> <a href="{{ '/feed.xml' | relative_url }}">RSS</a> <a href="{{ '/archives/' | relative_url }}">Archive</a> <a href="{{ '/tags/' | relative_url }}">Tags</a> <a href="{{ '/categories/' | relative_url }}">Categories</a></p>
+  <p class="end-small"><span>&copy; {{ 'now' | date: '%Y' }} {{ site.social.name }}</span> <a href="{{ '/feed.xml' | relative_url }}">{% include icon.html name="rss" %}<span>RSS</span></a> <a href="{{ '/archives/' | relative_url }}">Archive</a> <a href="{{ '/tags/' | relative_url }}">Tags</a> <a href="{{ '/categories/' | relative_url }}">Categories</a></p>
 </footer>

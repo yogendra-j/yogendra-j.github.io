@@ -15,8 +15,8 @@ order: 1
 <ul class="repos">
   {% for repo in site.data.work.open_source %}
     <li>
-      <a href="{{ repo.url }}">{{ repo.name }}</a>
-      <p>{{ repo.summary }}{% if repo.live_url %} <a href="{{ repo.live_url }}">Live demo</a>{% endif %}</p>
+      <a href="{{ repo.url }}">{{ repo.name }}{% include icon.html name="out" %}</a>
+      <p>{{ repo.summary }}{% if repo.live_url %} <a href="{{ repo.live_url }}">Live demo{% include icon.html name="out" %}</a>{% endif %}</p>
     </li>
   {% endfor %}
 </ul>

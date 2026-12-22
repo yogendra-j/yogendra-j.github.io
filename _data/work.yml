@@ -3,19 +3,19 @@ selected:
   - title: Enterprise AI workflow platform
     url: /projects/ai-workflow-platform/
     meta: Client work via Incubyte, since 2024
-    summary: Workflow engine, queues and schedules, human approvals inside running flows, and LLM provider migrations for a platform enterprises use to automate work with AI agents.
+    summary: I work on the engine that runs the workflows. It has to remember where a run stopped, wait for someone to approve it, then pick up from there.
     facts: [NestJS, PostgreSQL, Redis queues, LLM APIs]
 
   - title: Agent orchestrator for OpenCode
     url: /projects/agent-orchestrator/
     meta: Side project, 2026
-    summary: An OpenCode plugin where a lead agent plans and delegates to persistent Claude Code engineers, with write limits enforced in code instead of prompts.
+    summary: An OpenCode plugin where a lead agent plans and hands the work to five Claude Code sessions that keep their context. While they explore, common file edits are blocked in code, not just discouraged in a prompt.
     facts: [96 releases in 5 weeks, 373 tests, TypeScript]
 
   - title: Coding agents on real pull requests
     url: /projects/agent-benchmark/
     meta: Evaluation, 2026
-    summary: Coding agents rebuild features that already shipped, then get scored against the real pull request, its tests, and the cost and time they took.
+    summary: I had coding agents rebuild features from 11 real pull requests, then compared what they built, what it cost and how long it took. One wrote hundreds of passing tests and no UI.
     facts: [Real PRs, Spec-first loop, Cost per task]
 
 open_source:
@@ -28,4 +28,4 @@ open_source:
     summary: Full-stack TypeScript PDF generation app.
   - name: small-experiments
     url: https://github.com/yogendra-j/small-experiments
-    summary: Go experiments, including the code behind the geohashing post.
+    summary: Go experiments, plus the Python notebook behind the geohashing post.

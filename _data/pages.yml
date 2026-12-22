@@ -14,22 +14,22 @@ default:
   openers:
     - "How do you pause a run inside a nested loop and pick it up again?"
     - "What broke when you moved to the newer model API?"
-    - "How do you keep a rate limit global across instances?"
+    - "We have workflows that get stuck halfway. Can I describe one?"
 
 /projects/agent-orchestrator/:
   line: five
   note: Five engineers, one session each.
   openers:
-    - "How do you stop an agent from editing files while it explores?"
+    - "I'm building an agent setup too. Can we compare notes?"
     - "Why did you delete the engineer wrappers?"
     - "Could I run something like this on my own repo?"
 
 /projects/agent-benchmark/:
   line: laps
-  note: "Four rounds: questions, spec, build, fixes."
+  note: "A full run has four rounds: questions, spec, build, fixes."
   openers:
     - "Which agent would you pick for a codebase like ours?"
-    - "How did you keep the agents from finding the answer in git?"
+    - "Could you try agents on our pull requests too?"
     - "Would you change anything if you ran it again?"
 
 /posts/the-verification-loop-that-actually-scales/:
@@ -48,7 +48,7 @@ default:
   line: spiral
   openers:
     - "We keep getting stampedes on one key. Can I describe it?"
-    - "When would you skip caching completely?"
+    - "I'm not sure we should be caching this. Can I describe it?"
 
 /posts/Designing-Idempotent-APIs-for-Reliable-Backends/:
   line: replay

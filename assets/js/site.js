@@ -17,7 +17,12 @@
       let ok = false; try { ok = document.execCommand('copy'); } catch { /* reported below */ } t.remove(); return ok;
     }
   }
-  const HELP = 'Your draft stays in this browser. You send it from your own mail.';
+  const icon = (name) => $('#icons').content.querySelector('.icon-' + name).cloneNode(true);
+  function flash(b, text, ok) { // show the outcome on a copy button, then put its label back
+    const label = $('span', b); b.was ??= label.textContent; label.textContent = text; $('.icon', b).replaceWith(icon(ok ? 'check' : 'copy'));
+    clearTimeout(b.timer); b.timer = setTimeout(() => { label.textContent = b.was; $('.icon', b).replaceWith(icon('copy')); }, 1600);
+  }
+  const HELP = 'Your draft stays in this browser. You send it from your own email.';
   const forms = $$('[data-composer]').map((form) => {
     const area = $('textarea', form), label = $('label', form), help = $('.composer-help', form), list = $('.openers', form);
     const ctx = document.createElement('canvas').getContext('2d');
@@ -43,11 +48,11 @@
     form.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-send]'); if (!b) return; const kind = b.dataset.send;
       if (kind === 'clear') { set(''); area.focus(); help.textContent = 'Cleared.'; return; }
-      if (kind === 'copy') { help.textContent = await copy(whole()) ? 'Copied. Send it to ' + mail : 'Copy was blocked. The address is ' + mail; return; }
+      if (kind === 'copy') { const ok = await copy(whole()); flash(b, $('span', b).textContent, ok); help.textContent = ok ? 'Copied. Send it to ' + mail : 'Copy was blocked. The address is ' + mail; return; }
       if (b.href.length > 1900) { // some mail apps cut long links short
-        const ok = await copy(whole()); help.textContent = ok ? 'Long message, so it is also on your clipboard in case your mail cuts it.' : 'Long message: check your mail has all of it before sending.'; return;
+        const ok = await copy(whole()); help.textContent = ok ? 'Long message, so it is also on your clipboard in case your mail app cuts it short.' : 'Long message. Check that the end of it is there before you send.'; return;
       }
-      help.textContent = kind === 'mail' ? 'Handed to your mail app. Nothing opened? Use Gmail, or copy it to ' + mail : 'Opened in Gmail. It goes out when you press send there.';
+      help.textContent = kind === 'mail' ? 'Your mail app should be open now. If not, use Gmail, or copy the message and send it to ' + mail : 'Opened in Gmail. It goes out when you press send there.';
     });
     return { form, area, show, fit };
   });
@@ -83,7 +88,7 @@
     const w = e.target.closest('[data-write]');
     if (w) { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); open(w.dataset.opener, w.classList.contains('pull') && wide.matches ? null : w); return; }
     const c = e.target.closest('[data-copy]');
-    if (c) { const was = c.textContent, ok = await copy(c.dataset.copy); c.textContent = ok ? 'Copied' : 'Press Ctrl C'; if (!ok) getSelection().selectAllChildren(c.previousElementSibling || c); setTimeout(() => { c.textContent = was; }, 1600); }
+    if (c) { const ok = await copy(c.dataset.copy); flash(c, ok ? 'Copied' : 'Press Ctrl+C or Cmd+C', ok); if (!ok) getSelection().selectAllChildren(c.previousElementSibling || c); }
   });
 
   // from the last point, sweep down the right side and run back left under a field
@@ -150,8 +155,8 @@
     document.fonts.ready.then(scrolls); addEventListener('resize', scrolls);
     $$('div.highlighter-rouge', prose).forEach((d) => {
       const code = $('code', d), lang = (d.className.match(/language-(\S+)/) || [])[1], bar = document.createElement('div'); bar.className = 'code-bar';
-      const s = document.createElement('span'); s.textContent = lang && lang !== 'text' && lang !== 'plaintext' ? lang : ''; const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; b.textContent = 'Copy';
-      b.onclick = async () => { b.textContent = await copy(code.textContent) ? 'Copied' : 'Blocked'; setTimeout(() => { b.textContent = 'Copy'; }, 1500); }; bar.append(s, b); d.prepend(bar);
+      const s = document.createElement('span'); s.textContent = lang && lang !== 'text' && lang !== 'plaintext' ? lang : ''; const b = document.createElement('button'); b.type = 'button'; b.className = 'link'; const t = document.createElement('span'); t.textContent = 'Copy'; b.append(icon('copy'), t);
+      b.onclick = async () => { const ok = await copy(code.textContent); flash(b, ok ? 'Copied' : 'Blocked', ok); }; bar.append(s, b); d.prepend(bar);
     });
 
     // select a passage, ask about it

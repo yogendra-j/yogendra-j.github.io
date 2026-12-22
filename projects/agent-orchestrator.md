@@ -1,7 +1,7 @@
 ---
 layout: page
-title: "Agent Orchestrator for OpenCode and Claude Code"
-description: "An OpenCode plugin I built: a CTO agent that delegates to five persistent Claude Code sessions, with read-only modes enforced in code. 96 releases, 373 tests."
+title: "Agent orchestrator for OpenCode and Claude Code"
+description: "An OpenCode plugin I built: a CTO agent that delegates to five persistent Claude Code sessions, with write checks in code. 96 releases, 373 tests."
 permalink: /projects/agent-orchestrator/
 ---
 
@@ -28,7 +28,7 @@ I wanted one agent to own a task while the hands-on work ran in Claude Code. One
 cto (OpenCode, reads and delegates, never edits)
  ├─ dispatch_engineer ─> Tom | John | Maya | Sara | Alex   (persistent Claude Code sessions)
  ├─ plan_with_team ────> lead + challenger in parallel ─> write-restricted synthesis
- ├─ run_browser_qa ────> BrowserQA (Playwright, never writes)
+ ├─ run_browser_qa ────> BrowserQA (Playwright, write-restricted)
  ├─ run_code_review ───> fresh read-only reviewer, focus inferred from changed paths
  └─ git, approval policy, team status, reset
 ```
@@ -36,7 +36,7 @@ cto (OpenCode, reads and delegates, never edits)
 - **Modes:** `explore` sessions get write tools and write-like Bash denied in the SDK `canUseTool` callback.
 - **State:** one team file per CTO session, per-team write queue, atomic rename. Busy is a 15-minute lease, not a lock.
 - **Context:** token, cost, then turn-count estimates drive warnings. Sessions reset only on a real context-exhausted error.
-- **Signals:** `implement` raises review and verify flags. Verify clears only on `VERIFY_STATUS: pass`. Commits warn but do not block.
+- **Signals:** `implement` raises review and verify flags. Verify clears only on `VERIFY_STATUS: pass`. Committing with a flag still raised warns but is not blocked.
 - **Undo:** a CTO revert sends `/undo` to each engineer's Claude session once per later assignment.
 
 ## What changed and why
@@ -51,5 +51,5 @@ cto (OpenCode, reads and delegates, never edits)
 ## Results
 
 - 373 passing tests, including restart recovery, concurrent writes, and 19 undo cases.
-- `/reflect` asks each engineer used in a session what in its instructions misled it.
+- `/reflect` asks each engineer used in a session which of its instructions misled it.
 - Known limits: single-writer is a prompt rule; Bash write detection is a regex list.

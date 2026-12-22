@@ -7,11 +7,11 @@
   <div class="composer-under">
     <ul class="openers" aria-label="Ways to start"></ul>
     <div class="composer-actions">
-      <a class="btn" data-send="mail" href="mailto:{{ site.social.email }}">Open in mail app</a>
-      <a class="btn" data-send="gmail" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to={{ site.social.email }}" target="_blank" rel="noopener">Open in Gmail</a>
-      <button class="btn" type="button" data-send="copy">Copy message</button>
+      <a class="btn" data-send="mail" href="mailto:{{ site.social.email }}">{% include icon.html name="mail" %}<span>Open in mail app</span></a>
+      <a class="btn" data-send="gmail" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to={{ site.social.email }}" target="_blank" rel="noopener">{% include icon.html name="gmail" %}<span>Open in Gmail</span></a>
+      <button class="btn" type="button" data-send="copy">{% include icon.html name="copy" %}<span>Copy message</span></button>
       <button class="link" type="button" data-send="clear">Clear</button>
     </div>
-    <p class="composer-help" id="{{ include.id }}-help" role="status">Your draft stays in this browser. You send it from your own mail.</p>
+    <p class="composer-help" id="{{ include.id }}-help" role="status">Your draft stays in this browser. You send it from your own email.</p>
   </div>
 </form>

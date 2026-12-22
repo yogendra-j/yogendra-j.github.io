@@ -8,14 +8,14 @@ layout: compress
   <body class="p-{{ page.layout }}"{% if page.layout == 'post' %} data-subject="About: {{ page.title | escape }}"{% elsif page.url contains '/projects/' and page.url != '/projects/' %} data-subject="About: {{ page.title | escape }}"{% endif %}>
     <a class="skip" href="#main">Skip to content</a>
     <header class="top">
-      <a class="top-name" href="{{ '/' | relative_url }}">{{ site.social.name }}</a>
+      <a class="top-name" href="{{ '/' | relative_url }}">{% include icon.html name="mark" %}<span>{{ site.social.name }}</span></a>
       <nav aria-label="Main">
         <a href="{{ '/projects/' | relative_url }}"{% if page.url contains '/projects/' %} aria-current="{% if page.url == '/projects/' %}page{% else %}true{% endif %}"{% endif %}>Work</a>
         <a href="{{ '/writing/' | relative_url }}"{% if page.url == '/writing/' %} aria-current="page"{% elsif page.layout == 'post' %} aria-current="true"{% endif %}>Writing</a>
         <a href="{{ '/about/' | relative_url }}"{% if page.url == '/about/' %} aria-current="page"{% endif %}>About</a>
       </nav>
     </header>
-    <a class="pull" data-write href="mailto:{{ site.social.email }}"><span>Write to me</span></a>
+    <a class="pull" data-write href="mailto:{{ site.social.email }}">{% include icon.html name="write" %}<span>Write to me</span></a>
 
     <main id="main" tabindex="-1">
 {{ content }}
@@ -25,11 +25,12 @@ layout: compress
 
     <dialog class="sheet" id="write" aria-label="Write to Yogendra">
       <div class="sheet-in">
-        <button type="button" class="link sheet-close" data-close>Close</button>
+        <button type="button" class="link sheet-close" data-close>{% include icon.html name="close" %}<span>Close</span></button>
         {% include composer.html id="sheet" %}
-        <p class="sheet-direct">Or straight to <button type="button" class="link" data-copy="{{ site.social.email }}">{{ site.social.email }}</button>, <a href="{{ site.author_profile.linkedin }}">LinkedIn</a>, <a href="{{ site.author_profile.github }}">GitHub</a>.</p>
+        <p class="sheet-direct">Or straight to <button type="button" class="link" data-copy="{{ site.social.email }}"><span>{{ site.social.email }}</span>{% include icon.html name="copy" %}</button>, <a href="{{ site.author_profile.linkedin }}">LinkedIn</a>, <a href="{{ site.author_profile.github }}">GitHub</a>.</p>
       </div>
     </dialog>
+    <template id="icons">{% include icon.html name="copy" %}{% include icon.html name="check" %}</template>
     <script type="application/json" id="openers">{{ info.openers | jsonify }}</script>
     {% if page.mermaid %}<script type="application/json" id="mermaid-src">{{ site.data.origin.cors.mermaid.js | jsonify }}</script>{% endif %}
   </body>
