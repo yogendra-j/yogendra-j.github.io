@@ -281,7 +281,7 @@
       this.stiff = grip ? 1 : this.stiff * Math.exp(-dt * 6); // eases off after a pull, so that no curl gets stuck
       if (grip) { this.lift = clamp((pull - 4) / 90); this.span = 130 + pull * 0.7; this.from = grip.j; }
       const sway = grip ? 0 : swing();
-      const box = hand.on && !grip && (!hand.cord || hand.touch) && usable(this) ? this.host.getBoundingClientRect() : null;
+      const box = hand.on && !grip && !this.drawing && (!hand.cord || hand.touch) && usable(this) ? this.host.getBoundingClientRect() : null;
       const cx = box ? hand.x - box.left : 0, cy = box ? hand.y - box.top : 0, reach = clamp(this.w * 0.15, 110, 240) * (r < 6 ? 0.7 : 1), most = 14 + r * 2.4;
       for (let j = 0, s = 0; j < m; j++) {
         const k = j * F; d[k + 9] = d[k + 10] = 0;
@@ -534,7 +534,16 @@
   }
   const KEY = 'draft-to-yogendra';
   const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
+  // that a message went to their mail, for the greeting next time: the name they gave, and a number to know the text by, not the text
+  const SENT = 'sent-to-yogendra';
+  const stamp = (text) => { let n = 7; for (const c of text.trim()) n = (n * 31 + c.codePointAt(0)) | 0; return n; };
+  const sent = () => { try { return JSON.parse(localStorage.getItem(SENT)); } catch { return null; } };
+  function note(text) {
+    const s = text.trim().normalize('NFC').replaceAll('’', "'");
+    const m = s.match(/(?:\b(?:[Ii]'m|[Ii]m|[Ii] am|[Mm]y name(?: is|'s)|[Tt]his is)|(?:^|\n)(?:-|[Rr]egards,|[Tt]hanks,|[Cc]heers,|[Bb]est,))\s+(\p{Lu}[^\s,!.?:;]*)/u) || s.match(/(?:^|\n)(\p{Lu}[^\s,!.?:;]*) here\b/u);
+    try { localStorage.setItem(SENT, JSON.stringify({ stamp: stamp(text), name: m ? m[1] : sent()?.name || '' })); } catch { /* private mode */ }
+  }
   function composer(form) { if (phone) form.querySelector('textarea').placeholder = 'type here'; fill(form, saved()); }
 
-  window.Line = { step: DS, bez, Cord, Pull, tail, figure, hero, composer, fill, saved, KEY, still, MAROON };
+  window.Line = { hand, stamp, sent, note, step: DS, bez, Cord, Pull, tail, figure, hero, composer, fill, saved, KEY, still, MAROON };
 })();

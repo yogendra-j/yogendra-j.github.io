@@ -59,6 +59,8 @@ main:focus { outline: none; }
 .hero { position: relative; min-height: 100svh; padding: clamp(84px, 11vh, 120px) var(--pad) 48px; display: flex; flex-direction: column; overflow: hidden; }
 .hero > * { position: relative; }
 .hero > .cord { position: absolute; }
+/* the pointer over an empty spot is the end of the rope */
+@media (hover: hover) { .can-draw { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg transform='rotate(-45 16 16)'%3E%3Crect x='12' y='4' width='8' height='14' rx='4' fill='%23f5e6d4'/%3E%3Crect x='12' y='15' width='8' height='13' fill='%23f6a019'/%3E%3Cpath d='M12 20l8 4v3l-8-4z' fill='%239e211c'/%3E%3C/g%3E%3C/svg%3E") 8 8, crosshair; } .can-draw :is(p, label) { cursor: auto; } }
 .hero-name { width: min(calc(100vw - var(--pad) * 2 - 5vw), 132vh); }
 .hero-name svg { display: block; width: 100%; overflow: visible; }
 .hero-name .fig-line, .hero-name .fig-weave { stroke-width: clamp(8px, 1.44vw, 23px); }

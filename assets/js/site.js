@@ -45,6 +45,7 @@
       const b = e.target.closest('[data-send]'); if (!b) return; const kind = b.dataset.send;
       if (kind === 'clear') { set(''); area.focus(); say(help, 'Cleared.'); return; }
       if (kind === 'copy') { const ok = await copy(whole()); flash(b, $('span', b).textContent, ok); say(help, ok ? 'Copied. Send it to ' + mail : 'Copy was blocked. The address is ' + mail); return; }
+      L.note(draft);
       if (b.href.length > 1900) { // some mail apps cut long links short
         const ok = await copy(whole()); say(help, ok ? 'Long message, so it is also on your clipboard in case your mail app cuts it short.' : 'Long message. Check that the end of it is there before you send.'); return;
       }

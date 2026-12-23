@@ -1,9 +1,21 @@
 (() => {
   'use strict';
   const hero = document.querySelector('[data-hero]'), cord = hero.cord;
+
+  // who is reading, from a personal link like /#priya
+  const visitor = (() => {
+    let s = ''; try { s = decodeURIComponent(location.hash.slice(1)); } catch { /* not a name */ }
+    try {
+      if (s && !document.getElementById(s) && /^\p{L}+(?:[ _+'-]\p{L}+){0,2}$/u.test(s)) {
+        history.replaceState(history.state, '', location.pathname + location.search); // names stay out of the address, and so out of the visit statistics
+        s = s.replace(/[_+-]/g, ' '); sessionStorage.setItem('guest', s === s.toLowerCase() ? s.replace(/(^| )\p{L}/gu, c => c.toUpperCase()) : s);
+      }
+      return sessionStorage.getItem('guest') || '';
+    } catch { return ''; }
+  })();
   if (!cord) return;
 
-  const { bez, still } = window.Line;
+  const { bez, still, hand } = window.Line;
   const area = hero.querySelector('textarea'), form = area.form;
   const clamp = (x) => Math.max(0, Math.min(1, x));
   const smooth = (x) => x * x * (3 - 2 * x);
@@ -64,7 +76,7 @@
     x: [119, '5 69 19 98 45 83 72 16 91 4 111 17', '88 102 46 54 8 0'],
     y: [174, '14 53 24 91 33 100 42 90 39 34 56 2 93 15 116 78 118 91 127 100 136 90 128 8 90 -76 33 -101 5 -75 38 -29 104 4 158 24'],
     z: [118, '10 64 28 101 81 100 68 66 22 20 35 2 74 2 109 18'],
-    ' ': [86, '26 8 61 12'],
+    ' ': [132, '34 5 98 9'],
     "'": [60, '24 12 45 15', '17 131 26 182'],
     '-': [102, '39 9 84 15', '15 67 84 73']
   };
@@ -147,10 +159,28 @@
     return { word, ...line, marks, ends: ends.map(i => stops[i]), width: pen + 160, top, low };
   }
 
+  // ---------- a present: the rope ties a bow, which comes loose and flies off with the message
+  const bow = (() => {
+    const line = curve([[0, 16], [48, 6], [104, 44], [158, 92], [214, 146], [276, 158], [306, 112], [268, 72], [208, 74], [150, 86], [92, 100], [30, 88], [-6, 122], [28, 166], [88, 146], [142, 92], [192, 44], [238, 14], [292, 2]].map(([x, y]) => [x + 40, y]));
+    const knot = curve([[186, 58], [198, 84], [186, 112]]);
+    return { word: '\u0000bow', ...line, marks: [{ ...knot, at: line.length - 60, i: line.distance.findIndex(d => d >= line.length * 0.5) }], ends: [], width: 372, top: 192, low: -25 };
+  })();
+  let sketch = null, drew = false, gift = null, tied = 0, parcel = null, after = '';
+
+  // ---------- the greeting, while the field is empty or still holds the message they already sent
+  let sent = window.Line.sent(), ready = still.matches; // it writes the greeting once the page has been seen
+  function greeting() {
+    const again = sent && sent.stamp === window.Line.stamp(area.value), who = visitor || sent?.name;
+    if (!ready || area.value.trim() && !again) return [];
+    if (after) return [who && after + ' ' + who, after];
+    if (sent) return [who && 'hi again ' + who, 'hi again'];
+    return visitor ? ['hi ' + visitor, 'hi ' + visitor.split(' ')[0], visitor] : [];
+  }
+
   let active = null, target = null, preview, layout, room;
   const lead = 1000;
   let pen = -lead, pace = 0, retreat = 0, stop = 0;
-  let wave = 1, flourish = 1;
+  let wave = 1;
 
   function size() {
     const r = hero.getBoundingClientRect(), a = area.getBoundingClientRect();
@@ -162,6 +192,7 @@
     room.stretch = 1 + room.compact * 0.13;
     room.available = cord.w * 0.913 - room.start - 6;
     room.maxWidth = room.available / 0.15;
+    if (sketch && sketch.w !== cord.w) sketch = null;
     layout = null;
   }
 
@@ -191,8 +222,10 @@
   }
 
   function update() {
+    if (sketch && !sketch.held) home();
+    const greet = preview == null && !gift && greeting().map(word => script(word)).find(l => l && l.width <= room.maxWidth);
     const word = preview ?? words(area.value).replace(/['-]$/, '');
-    const next = readable(word);
+    const next = gift || (greet ? greet.word === target?.word ? target : greet : readable(word));
     if (next?.word === target?.word) return;
     target = next?.word === active?.word ? active : next;
     if (!active) active = target;
@@ -219,9 +252,12 @@
       pen = end; pace = 0;
       if (!retreat && !target) { active = null; layout = null; }
     }
+    if (gift && active === gift && target === gift && pen === gift.length) {
+      tied += dt;
+      if (tied > 0.62) { parcel = { t: 0 }; pen = 0; target = null; retreat = 0; pace = 0; wave = 0; }
+    }
     wave = Math.min(1, wave + dt * 1.25);
-    flourish = Math.min(1, flourish + dt * 1.05);
-    let moving = wave < 1 || flourish < 1 || active !== target;
+    let moving = wave < 1 || active !== target || !!gift || !!parcel;
     if (active) {
       const goal = fit(active);
       if (!layout) layout = goal;
@@ -279,7 +315,6 @@
       Y.push(y[i - 1] + (y[i] - y[i - 1]) * t);
       K[X.length - 1] = 1 + (weight / r - 1) * smooth(clamp(i / 92));
     }
-    const end = active.length;
     const keep = Math.max(0, stop); // the letters flap while they are pulled out, and are calm again when the last one is gone
     const release = retreat ? Math.sin(Math.PI * clamp((pen - keep) / (retreat + stop - keep))) : 0;
     for (let i = 1; i < active.X.length && active.distance[i - 1] < pen; i++) {
@@ -287,15 +322,26 @@
       const f = Math.min(1, (pen - prev) / (d - prev));
       const a = active.X[i - 1] + f * (active.X[i] - active.X[i - 1]);
       const b = active.Y[i - 1] + f * (active.Y[i] - active.Y[i - 1]);
-      const kick = Math.sin(flourish * Math.PI) * smooth(clamp(1 - (end - d) / 143));
       const loose = release * smooth(clamp(1 - (pen - d) / 210));
       const slack = Math.min(146, (active.width - a) * 0.66);
-      X.push(left + width * (a + b * 0.26 + kick * 25 + loose * slack));
-      Y.push(base - u * (height(b) + kick * 42 + loose * (59 - b)));
+      X.push(left + width * (a + b * 0.26 + loose * slack));
+      Y.push(base - u * (height(b) + loose * (59 - b)));
       K[X.length - 1] = weight / r;
     }
+    let grown = K;
+    if (sketch) { grown = new Float32Array(X.length + sketch.room).fill(1); grown.set(K.subarray(0, X.length)); extend(X, Y, grown); }
+    if (active === gift && gift && target === gift && tied) { // pulled tight: the loops draw in, spring back a little, and sit
+      const t = clamp(tied / 0.45), s = 1 - 0.17 * Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) + 0.06 * Math.sin(t * Math.PI * 2) * (1 - t), cx = left + width * 220, cy = base - u * 88;
+      for (let i = n + Math.ceil(limit); i < X.length; i++) { const f = smooth(clamp((i - n - limit) / 40)); X[i] += (cx - X[i]) * (1 - s) * f; Y[i] += (cy - Y[i]) * (1 - s) * f; }
+    }
     const from = X.length, busy = cord.flex(X, Y, dt);
-    cord.painter.draw(X, Y, from, r, r * 3.4, K, false, cord.len);
+    cord.painter.draw(X, Y, from, r, r * 3.4, grown, false, cord.len);
+    if (parcel && !parcel.X) { // the bow as it was last seen, now a piece of its own
+      const s = 0.83, cx = left + width * 220, cy = base - u * 88, m = active.marks[0], at = (a, b) => [(left + width * (a + b * 0.26) - cx) * s, (base - u * height(b) - cy) * s];
+      parcel = { ...parcel, cx, cy, weight, X: [], Y: [], kx: [], ky: [] };
+      for (let i = 0; i < active.X.length; i++) { const [a, b] = at(active.X[i], active.Y[i]); parcel.X.push(a); parcel.Y.push(b); }
+      for (let i = 0; i < m.X.length; i++) { const [a, b] = at(m.X[i], m.Y[i]); parcel.kx.push(a); parcel.ky.push(b); }
+    }
     for (const m of active.marks) if (m.at < pen) {
       const [ox, oy] = cord.shift(n + limit + m.i); // a dot or a bar goes where its letter goes
       drawMark(m, u, width, left + ox, base + oy, weight * 0.9, smooth(clamp((pen - m.at) / 96)));
@@ -303,8 +349,89 @@
     return busy;
   }
 
-  function paint(dt) {
-    const moving = animate(dt);
+  // ---------- drawing: press on an empty spot and the end of the rope comes after your hand
+  const reachOf = () => cord.w * (cord.w > 700 ? 5 : 9); // there is only so much rope
+  function begin(x, y) {
+    if (!sketch || sketch.going) sketch = { raw: [], X: [], Y: [], D: [0], pen: sketch ? sketch.pen : 0, pace: 0, w: cord.w, lead: 0, room: 700 };
+    sketch.held = true; sketch.full = false; clearTimeout(sketch.timer); add(x, y);
+  }
+  function add(x, y) {
+    const s = sketch, r = cord.radius, last = s.raw.at(-1);
+    x = Math.max(r * 1.5, Math.min(cord.w - r * 1.5, x)); y = Math.max(r * 2, Math.min(room.bottom + r, y));
+    if (s.full || last && Math.hypot(x - last[0], y - last[1]) < 3) return;
+    // steps of 5px, then smoothed, because a hand shakes and thick rope does not
+    if (!last) s.raw.push([x, y]); else { const d = Math.hypot(x - last[0], y - last[1]), k = Math.max(1, Math.round(d / 5)); for (let i = 1; i <= k; i++) s.raw.push([last[0] + (x - last[0]) * i / k, last[1] + (y - last[1]) * i / k]); }
+    let P = s.raw;
+    for (let pass = 0; pass < 3; pass++) { const Q = []; for (let i = 0; i < P.length; i++) { const m = Math.min(3, i, P.length - 1 - i); let a = 0, b = 0; for (let j = i - m; j <= i + m; j++) { a += P[j][0]; b += P[j][1]; } Q.push([a / (2 * m + 1), b / (2 * m + 1)]); } P = Q; }
+    s.X = P.map(p => p[0]); s.Y = P.map(p => p[1]); s.D = [0];
+    for (let i = 1; i < P.length; i++) s.D.push(s.D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    if (!s.dir && s.D.at(-1) > 14) { const l = Math.hypot(x - P[0][0], y - P[0][1]) || 1; s.dir = [(x - P[0][0]) / l, (y - P[0][1]) / l]; }
+    if (s.D.at(-1) > reachOf()) s.full = true;
+    s.room = 900 + s.X.length;
+    cord.wake();
+  }
+  function release() { const s = sketch; if (!s) return; s.held = false; if (!s.dir) { sketch = null; return; } s.timer = setTimeout(function later() { if (sketch !== s || s.held) return; if (cord.grip) { s.timer = setTimeout(later, 900); return; } home(); }, 3200); }
+  function home() { if (!sketch || sketch.going) return; clearTimeout(sketch.timer); sketch.going = true; sketch.from = sketch.pen; cord.wake(); }
+  function chase(dt) {
+    const s = sketch; if (!s || !s.dir) return false;
+    const total = s.lead + s.D.at(-1), left = (s.going ? 0 : total) - s.pen;
+    const top = s.going ? Math.max(2600, s.from / 0.75) : 9000, want = Math.sign(left) * Math.min(top, Math.abs(left) * (s.going ? 9 : 15) + 160);
+    s.pace += (want - s.pace) * (1 - Math.exp(-dt * (Math.abs(want) < Math.abs(s.pace) ? 45 : 18)));
+    s.pen += s.pace * dt;
+    if (left * ((s.going ? 0 : total) - s.pen) <= 0) { s.pen = s.going ? 0 : total; s.pace = 0; if (s.going) { sketch = null; cord.drawing = false; return true; } return !s.lead; }
+    return true;
+  }
+  function extend(X, Y, K) { // carries on from wherever the rope ends now
+    const s = sketch; if (!s.dir) return;
+    const r = cord.radius, n0 = X.length, x0 = X[n0 - 1], y0 = Y[n0 - 1], k0 = K[n0 - 1], x = [x0], y = [y0], sx = s.X[0], sy = s.Y[0];
+    let tx = x0 - X[n0 - 6], ty = y0 - Y[n0 - 6];
+    if (n0 === cord.n) { const side = Math.max(r + 2, x0 * 0.36), turn = x0 - side; bez(x, y, x0 - turn * 0.63, y0, side, y0 - turn * 0.36, side, y0 - turn, 20); tx = 0; ty = -1; }
+    const ax = x.at(-1), ay = y.at(-1), l = Math.hypot(tx, ty) || 1, far = Math.hypot(sx - ax, sy - ay);
+    bez(x, y, ax + tx / l * far * 0.42, ay + ty / l * far * 0.42, sx - s.dir[0] * far * 0.38, sy - s.dir[1] * far * 0.38, sx, sy, Math.max(24, Math.ceil(far / 6)));
+    let run = 0; const D = [0];
+    for (let i = 1; i < x.length; i++) { x[i] = Math.max(r + 2, Math.min(cord.w - r - 2, x[i])); y[i] = Math.max(r * 1.5, y[i]); run += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]); D.push(run); }
+    s.lead = run;
+    const flap = s.going ? Math.sin(Math.PI * clamp(s.pen / (s.from || 1))) : 0;
+    const put = (a, b, d) => { const f = flap * smooth(clamp(1 - (s.pen - d) / 260)); X.push(a); Y.push(Math.min(b + f * 46, cord.tall - r * 1.5)); K[X.length - 1] = k0 + (1 - k0) * smooth(clamp(d / 160)); };
+    const lay = (px, py, pd, off) => { for (let i = 1; i < px.length; i++) { const a = off + pd[i - 1], b = off + pd[i]; if (a >= s.pen) return; const f = Math.min(1, (s.pen - a) / (b - a || 1)); put(px[i - 1] + (px[i] - px[i - 1]) * f, py[i - 1] + (py[i] - py[i - 1]) * f, Math.min(b, s.pen)); } };
+    lay(x, y, D, 0); lay(s.X, s.Y, s.D, run);
+  }
+  {
+    hero.classList.add('can-draw');
+    let press = null;
+    const inside = e => { const b = hero.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    addEventListener('pointerdown', e => {
+      drew = false; press = null;
+      if (hand.cord || gift || e.button || !e.isPrimary || !hero.contains(e.target) || e.target.closest('p,a,button,textarea,label,.composer-under')) return;
+      const [x, y] = inside(e); if (y > room.bottom) return;
+      press = { x, y, id: e.pointerId, touch: e.pointerType !== 'mouse' };
+    });
+    addEventListener('pointermove', e => {
+      if (!press || e.pointerId !== press.id) return;
+      const [x, y] = inside(e), dx = Math.abs(x - press.x), dy = Math.abs(y - press.y);
+      if (!press.on) { // a finger going up or down is scrolling
+        if (press.touch ? !(dx > 8 && dx > dy) : Math.hypot(dx, dy) < 5) return;
+        press.on = drew = cord.drawing = true; begin(press.x, press.y);
+      }
+      for (const q of e.getCoalescedEvents?.() || []) add(...inside(q)); add(x, y);
+    });
+    const end = e => { if (!press || e.pointerId !== press.id) return; if (press.on) { cord.drawing = false; release(); } press = null; };
+    addEventListener('pointerup', end); addEventListener('pointercancel', end);
+    addEventListener('mousedown', e => { if (press) e.preventDefault(); }); // no text gets selected on the way
+  }
+
+  function fly(dt) { // a small dip back, then away over the top corner, the tails trailing behind
+    const g = parcel; if (!g || !g.X) return; g.t += dt / 1.05; if (g.t >= 1) { parcel = gift = null; tied = 0; after = 'talk soon'; update(); return; }
+    const move = (X, Y) => { const A = [], B = [], span = g.weight * 22; for (let i = 0; i < X.length; i++) {
+      const t = clamp(g.t - 0.05 * smooth(clamp((0.6 * span - X[i]) / (span * 1.6)))), back = Math.sin(clamp(t / 0.3) * Math.PI) * 26, go = clamp((t - 0.2) / 0.8) ** 2.3, turn = -0.5 * go - 0.12 * Math.sin(clamp(t / 0.3) * Math.PI), c = Math.cos(turn), s = Math.sin(turn);
+      A.push(g.cx + X[i] * c - Y[i] * s - back + go * (cord.w * 1.15 - g.cx)); B.push(g.cy + X[i] * s + Y[i] * c + back * 0.7 - Math.sin(go * Math.PI / 2) * (g.cy * 0.9) - go * go * 120); } return [A, B]; };
+    const [A, B] = move(g.X, g.Y); cord.painter.draw(A, B, A.length, g.weight, 0, null, true);
+    const [C, D] = move(g.kx, g.ky); cord.painter.draw(C, D, C.length, g.weight * 0.95, 0, null, true);
+  }
+
+  function paint(dt) { const busy = compose(dt); fly(dt); return busy || !!parcel; }
+  function compose(dt) {
+    const drawing = chase(dt), moving = animate(dt) || drawing;
     const { hx, hy, n, radius: r, w } = cord;
     const X = room.x.slice(), Y = room.y.slice();
     const from = n - (w * 0.87 + hy[n - 1] - room.top) / Line.step;
@@ -327,8 +454,9 @@
       }
     }
     if (active) return write(X, Y, dt) || moving;
-    const busy = cord.flex(X, Y, dt);
-    cord.painter.draw(X, Y, n, r, r * 3.4, null, false, cord.len);
+    let K = null; if (sketch?.dir) { K = new Float32Array(n + sketch.room).fill(1); extend(X, Y, K); }
+    const from2 = X.length, busy = cord.flex(X, Y, dt);
+    cord.painter.draw(X, Y, from2, r, r * 3.4, K, false, cord.len);
     return busy || moving;
   }
 
@@ -341,8 +469,9 @@
   update();
   if (still.matches && active) pen = active.length; // a saved draft is already written, only what the visitor does now is drawn
   still.addEventListener('change', () => cord.wake());
+  if (!ready) setTimeout(() => { ready = true; update(); }, 700);
   hero.addEventListener('click', e => {
-    if (e.target.closest('p,a,button,textarea,label')) return;
+    if (drew || e.target.closest('p,a,button,textarea,label')) return;
     const rect = hero.getBoundingClientRect();
     const y = e.clientY - rect.top; // the line under the field; higher up a tap only plucks the rope
     if (y > room.bottom && cord.near(e.clientX - rect.left, y, cord.radius + 15) >= 0) area.focus();
@@ -350,7 +479,9 @@
   area.addEventListener('focus', () => { wave = 0; cord.wake(); });
   form.addEventListener('click', e => {
     if (e.target.closest('[data-send=mail],[data-send=gmail]')) {
-      flourish = 0; wave = 0; cord.wake();
+      sent = window.Line.sent(); // site.js has just noted it
+      if (gift) return;
+      preview = null; gift = bow; tied = 0; update();
     }
   });
   for (const button of form.querySelectorAll('[data-start]')) {
