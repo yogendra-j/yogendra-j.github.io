@@ -9,6 +9,7 @@ sitemap: false
 > {{ site.author_profile.summary | strip }}
 
 - [About]({{ '/about/' | absolute_url }}): {{ about.description }}
+- [Full text of every page below]({{ '/llms-full.txt' | absolute_url }}): the case studies and articles as one Markdown file
 - [RSS feed]({{ '/feed.xml' | absolute_url }})
 
 ## Projects

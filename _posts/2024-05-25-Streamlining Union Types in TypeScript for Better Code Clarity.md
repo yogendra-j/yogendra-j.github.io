@@ -138,3 +138,5 @@ Remove the `loading` key and the compiler reports `Property 'loading' is missing
 ## Rule of thumb
 
 If you find yourself writing `Array.isArray`, `in`, or `as` to recover which state you are in, the type has lost information you had when you created the value. Put it back as a tag.
+
+Related: [setting up a TypeScript Node.js project]({% post_url 2024-04-28-Setting up new Typescipt-Node proejct in 2024 %}).

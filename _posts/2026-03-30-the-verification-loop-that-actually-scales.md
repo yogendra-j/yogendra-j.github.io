@@ -105,6 +105,6 @@ I still use browser tools. I just can't run one after every edit.
 
 ---
 
-For the orchestration side, see [how the OpenCode plugin separates planning from edits]({% post_url 2026-03-26-Building-an-Agent-Orchestrator-for-OpenCode %}).
+For the orchestration side, see [how the OpenCode plugin separates planning from edits]({% post_url 2026-03-26-Building-an-Agent-Orchestrator-for-OpenCode %}). For how agents did on whole features, see [the coding agent benchmark]({{ '/projects/agent-benchmark/' | relative_url }}).
 
 If you have a verification loop for coding agents that survived real daily use, I would like to hear about it.

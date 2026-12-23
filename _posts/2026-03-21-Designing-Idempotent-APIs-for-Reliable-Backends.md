@@ -235,3 +235,5 @@ Insert into `processed_events` in the same transaction as the effect. A redelive
 - Do not store transient failures. Release the key.
 - Use a lease longer than the request timeout, and a retention window longer than the retry window.
 - Clients generate the key once per operation and reuse it on every retry.
+
+Related: [MySQL and PostgreSQL isolation levels]({% post_url 2024-05-26- Database Isolation Levels: MySQL vs PgSQL %}), [Redis caching patterns]({% post_url 2026-03-21-Redis-Caching-Patterns-I-Actually-Use %}), and [the AI workflow platform case study]({{ '/projects/ai-workflow-platform/' | relative_url }}).

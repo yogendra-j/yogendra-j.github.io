@@ -9,6 +9,8 @@ image:
   alt: "Building an Agent Orchestrator for OpenCode and Claude Code"
 ---
 
+**TL;DR:** A lead agent in OpenCode plans and delegates. Five Claude Code sessions do the work and keep their context between assignments, even across a restart. While they explore, common file edits are denied in code instead of in the prompt. I deleted the wrapper agents and the architect because they put two model hops in every assignment.
+
 This post walks through `claude-opencode-subagents`, an OpenCode plugin I built that lets one manager agent delegate work to five persistent Claude Code sessions. It covers tool permissions, read-only exploration, surviving restarts, and the parts of my first design I deleted.
 
 The source is private. The numbers below come from its git history: 244 commits between 22 March and 26 April 2026, 96 tagged releases (v0.1.2 to v0.1.100), and 373 Vitest tests across 17 files, run in CI alongside lint, knip, typecheck, and build. The shorter case study is on the [project page]({{ '/projects/agent-orchestrator/' | relative_url }}).

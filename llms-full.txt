@@ -1,0 +1,39 @@
+---
+layout: null
+permalink: /llms-full.txt
+sitemap: false
+---
+{%- assign posts = site.posts | where_exp: 'post', 'post.hidden != true' -%}
+# {{ site.title }}
+
+> {{ site.author_profile.summary | strip }}
+
+The full text of the about page, case studies and articles on {{ '/' | absolute_url }}
+
+---
+
+# About
+
+URL: {{ '/about/' | absolute_url }}
+
+{{ '/about/' | markdown_source }}
+{% for item in site.data.work.selected %}{% assign study = site.pages | where: 'url', item.url | first %}
+---
+
+# {{ study.title }}
+
+URL: {{ item.url | absolute_url }}
+Updated: {{ study.last_modified_at | date: '%Y-%m-%d' }}
+
+{{ item.url | markdown_source }}
+{% endfor %}{% for post in posts %}
+---
+
+# {{ post.title }}
+
+URL: {{ post.url | absolute_url }}
+Published: {{ post.date | date: '%Y-%m-%d' }}{% if post.last_modified_at %}
+Updated: {{ post.last_modified_at | date: '%Y-%m-%d' }}{% endif %}
+
+{{ post.url | markdown_source }}
+{% endfor %}

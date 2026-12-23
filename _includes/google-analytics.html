@@ -1,0 +1,11 @@
+{%- comment -%} Visits are queued straight away; the script itself is fetched once the page has loaded, so it never holds up reading. {%- endcomment -%}
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { dataLayer.push(arguments); }
+  gtag('js', new Date());
+  gtag('config', '{{ site.google_analytics.id }}');
+  addEventListener('load', () => {
+    const get = () => { const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id={{ site.google_analytics.id }}'; document.head.append(s); };
+    window.requestIdleCallback ? requestIdleCallback(get, { timeout: 2000 }) : setTimeout(get, 200);
+  });
+</script>

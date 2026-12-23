@@ -3,6 +3,9 @@ layout: page
 title: "Agent orchestrator for OpenCode and Claude Code"
 description: "An OpenCode plugin I built: a CTO agent that delegates to five persistent Claude Code sessions, with write checks in code. 96 releases, 373 tests."
 permalink: /projects/agent-orchestrator/
+image:
+  path: /assets/img/og/projects/agent-orchestrator.jpg
+  alt: "Agent orchestrator for OpenCode and Claude Code"
 ---
 
 **Project:** `claude-opencode-subagents` (source private) &nbsp;·&nbsp; **Stack:** TypeScript, OpenCode plugin API, Claude Agent SDK, Vitest

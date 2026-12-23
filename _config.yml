@@ -48,11 +48,14 @@ social:
     # - https://www.facebook.com/username
     - https://www.linkedin.com/in/yogendra-jaiswal
 
-social_preview_image: "/assets/img/og/home.jpg"
+social_preview:
+  path: /assets/img/og/home.jpg
+  alt: The name Yogendra written with one woven cord
 
 # Not named `profile` — Jekyll's config schema reserves that key for a boolean (build profiling).
 author_profile:
-  job_title: Software Engineer (SDE)
+  title: Software engineer, AI workflows and backend # after the name in the home page title
+  job_title: Software Engineer
   company: Incubyte
   company_url: https://incubyte.co
   location: India
@@ -66,18 +69,19 @@ author_profile:
   alumni_of:
     - Indian Institute of Technology Gandhinagar
     - Indian Institute of Technology Guwahati
-  skills:
-    - Backend engineering
-    - Applied AI engineering
-    - Agent orchestration
+  topics: # what the site has pages about
     - Workflow engines
-    - API design
-    - TypeScript
-    - NestJS
+    - Agent orchestration
+    - AI coding agents
+    - Idempotent API design
+    - Database transaction isolation
+    - Redis caching
     - PostgreSQL
-    - Redis
-    - React
-    - Next.js
+    - MySQL
+    - TypeScript
+    - Node.js
+    - Visual regression testing
+    - Geospatial search
 
 logo: "/assets/img/favicons/android-chrome-512x512.png" # used in structured data
 

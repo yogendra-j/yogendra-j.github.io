@@ -2,7 +2,11 @@
 layout: about
 title: About
 description: Yogendra Jaiswal is a software engineer at Incubyte and ex-Amazon SDE who builds AI workflow platforms, backend systems, and agent tooling in TypeScript.
-image: /assets/img/profile.jpg
+image:
+  path: /assets/img/profile.jpg
+  width: 800
+  height: 800
+  alt: Yogendra Jaiswal
 icon: fas fa-info-circle
 order: 3
 ---

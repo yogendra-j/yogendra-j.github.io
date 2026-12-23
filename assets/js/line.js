@@ -8,13 +8,14 @@
     for (const s of document.styleSheets) if (/\/(anek|mono)\.css/.test(s.href)) for (const { style } of s.cssRules) {
       const m = style.getPropertyValue('src').match(/base64,([^"')]+)/); if (!m) continue;
       const get = (k) => style.getPropertyValue(k);
-      document.fonts.add(new FontFace(get('font-family').replace(/["']/g, ''), Uint8Array.from(atob(m[1]), (ch) => ch.charCodeAt(0)), { weight: get('font-weight'), stretch: get('font-stretch') || 'normal', unicodeRange: get('unicode-range') }));
+      const raw = atob(m[1]), bytes = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      document.fonts.add(new FontFace(get('font-family').replace(/["']/g, ''), bytes, { weight: get('font-weight'), stretch: get('font-stretch') || 'normal', unicodeRange: get('unicode-range') }));
     }
   } catch { /* the stylesheet version follows a moment later */ }
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  let DS = 4; // css px between samples
-  if (innerWidth < 760) DS = 1.7;
+  const phone = innerWidth < 760; // read once, up here: asking later makes the browser lay out the whole page first
+  const DS = phone ? 1.7 : 4; // css px between samples
   const MARIGOLD = { base: [0.965, 0.627, 0.098], fleck: [0.62, 0.13, 0.11], tip: [0.96, 0.9, 0.83], shade: [0.07, 0.0, 0.015, 0.62] };
   const MAROON = { base: [0.36, 0.055, 0.1], fleck: [0.93, 0.6, 0.35], tip: [0.13, 0.02, 0.04], shade: [0.45, 0.19, 0.0, 0.42] };
 
@@ -324,11 +325,12 @@
     const area = form.querySelector('textarea');
     if (area.value !== draft) area.value = draft;
     form.classList.toggle('has-text', !!draft.trim()); form.dataset.len = draft.length > 260 ? 'long' : draft.length > 90 ? 'mid' : '';
+    if (form.closest('dialog:not([open])')) return; // measuring a closed sheet would lay out the whole page early for nothing
     area.style.height = ''; if (area.scrollHeight > area.clientHeight + 2) area.style.height = area.scrollHeight + 'px';
   }
   const KEY = 'draft-to-yogendra';
   const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
-  function composer(form) { if (innerWidth < 760) form.querySelector('textarea').placeholder = 'type here'; fill(form, saved()); }
+  function composer(form) { if (phone) form.querySelector('textarea').placeholder = 'type here'; fill(form, saved()); }
 
   window.Line = { step: DS, Cord, Pull, tail, figure, hero, composer, fill, saved, KEY, still, MARIGOLD, MAROON };
 })();

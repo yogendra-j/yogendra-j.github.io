@@ -185,3 +185,5 @@ Tag by the entity that is accessed together (`{42}` for one user). A broad tag s
 - Negative-cache misses with a short TTL and delete on create.
 - Use hash tags for multi-key operations in Cluster, scoped to one entity.
 - Set `maxmemory` and an eviction policy. Keep queues on a separate `noeviction` instance.
+
+Related: [idempotency keys]({% post_url 2026-03-21-Designing-Idempotent-APIs-for-Reliable-Backends %}) and [the AI workflow platform case study]({{ '/projects/ai-workflow-platform/' | relative_url }}).

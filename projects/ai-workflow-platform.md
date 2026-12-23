@@ -3,6 +3,9 @@ layout: page
 title: "Enterprise AI workflow platform"
 description: "Case study: building the workflow engine, queues, schedules, human approvals, and LLM provider migrations for an enterprise AI automation platform."
 permalink: /projects/ai-workflow-platform/
+image:
+  path: /assets/img/og/projects/ai-workflow-platform.jpg
+  alt: "Enterprise AI workflow platform"
 ---
 
 Client work through Incubyte, late 2024 to now. The product lets enterprise teams build AI agents and multi-step workflows that call models, tools, files, and external APIs. Client and product details are left out on purpose.

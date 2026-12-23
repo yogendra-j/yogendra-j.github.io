@@ -5,8 +5,6 @@ categories: [init, node]
 tags: [typescript, nodejs, pnpm, eslint, vitest, prettier, project-setup]
 description: >-
   Node 24 runs .ts files directly, so a TypeScript project needs no ts-node: tsc only type-checks, plus native watch mode, ESLint flat config, Vitest, and pnpm.
-redirect_from:
-  - /posts/Setting-up-new-Typescipt-Node-proejct-in-2024/
 image:
   path: /assets/img/og/posts/typescript-node-setup.jpg
   alt: "TypeScript Node.js Project Setup: A Minimal Modern Starter"
@@ -211,3 +209,5 @@ Native type stripping has limits. Use [tsx](https://tsx.is/) (`pnpm add -D tsx`,
 - a Node version older than 22.18
 
 tsx is also the simpler replacement for `ts-node` in older projects. Like Node, it does not type-check, so keep `tsc` in `check`.
+
+Related: [TypeScript discriminated unions]({% post_url 2024-05-25-Streamlining Union Types in TypeScript for Better Code Clarity %}).

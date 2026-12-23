@@ -3,9 +3,14 @@ layout: page
 title: "Coding agent benchmark on real shipped features"
 description: "I had coding agents rebuild 11 features that had already shipped in one production codebase, then compared completeness, fixes after feedback, cost, and time."
 permalink: /projects/agent-benchmark/
+image:
+  path: /assets/img/og/projects/agent-benchmark.jpg
+  alt: "Coding agent benchmark on real shipped features"
 ---
 
 Which coding agent should a team use for feature work in a large production codebase? I tested that on one codebase by replaying features that had already shipped, so I knew what the finished work looked like.
+
+**Short answer:** on the three largest tasks, three of the four lanes compared finished every feature. Pi with GPT-5.5 did it for the least money and in the least time: $21.84 and 72 minutes for all three. The eight smaller tasks did not separate the agents. This is one codebase with one counted run per task, so your results may differ.
 
 **Scope:** 11 tasks, 5 agent and model lanes, one private client codebase (task details stay private) &nbsp;·&nbsp; **Stack:** Bash, Python, git, Postgres, headless agent CLIs
 
@@ -79,3 +84,5 @@ A fifth lane, GLM-5.2 in Claude Code, hit provider usage caps on two of the thre
 - Cost is CLI-reported, not invoiced, which matters most for subscription-backed providers.
 - Test counts are not comparable across agents, so tests act as a gate, not a score.
 - Provider limits shaped the schedule. Rate limits and caps meant lanes finished at different times.
+
+Related writing: [verifying agent changes]({% post_url 2026-03-30-the-verification-loop-that-actually-scales %}) and [building an agent orchestrator]({% post_url 2026-03-26-Building-an-Agent-Orchestrator-for-OpenCode %}).

@@ -4,7 +4,7 @@ layout: default
 <div class="plain">
   <h1 class="big">Tags</h1>
   <ul class="terms">
-    {% assign names = '' | split: '' %}{% for t in site.tags %}{% assign names = names | push: t[0] %}{% endfor %}{% assign names = names | sort_natural %}
+    {% assign names = '' | split: '' %}{% for t in site.tags %}{% assign shown = t[1] | where_exp: 'p', 'p.hidden != true' %}{% if shown.size > 0 %}{% assign names = names | push: t[0] %}{% endif %}{% endfor %}{% assign names = names | sort_natural %}
     {% for n in names %}<li>{% assign slug = n | slugify %}<a href="{{ '/tags/' | append: slug | append: '/' | relative_url }}">{{ n }}</a> <span>{{ site.tags[n] | size }}</span></li>{% endfor %}
   </ul>
 </div>

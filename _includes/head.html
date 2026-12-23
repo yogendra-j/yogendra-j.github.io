@@ -4,18 +4,7 @@
   <meta name="theme-color" content="#2a0b11">
   <script>document.documentElement.classList.add('js');if(window.WebGL2RenderingContext)document.documentElement.classList.add('cords')</script>
 
-  {%- capture seo_tags -%}{% seo title=false %}{%- endcapture -%}
-  {% unless page.image %}
-    {%- capture og_image -%}
-      <meta property="og:image" content="{{ site.social_preview_image | absolute_url }}" />
-      <meta name="twitter:card" content="summary_large_image" />
-      <meta property="twitter:image" content="{{ site.social_preview_image | absolute_url }}" />
-    {%- endcapture -%}
-    {% assign seo_tags = seo_tags | replace: '<meta name="twitter:card" content="summary" />', og_image %}
-  {% endunless %}
-  {{ seo_tags }}
-
-  <title>{% unless page.layout == 'home' %}{{ page.title }} | {% endunless %}{{ site.title }}</title>
+  {% include meta.html %}
 
   {% assign icons = '/assets/img/favicons/' | relative_url %}{% comment %} raise v here and in site.webmanifest when the icon changes, so browsers fetch it again {% endcomment %}
   <link rel="icon" href="{{ '/favicon.ico' | relative_url }}?v=2" sizes="32x32">
@@ -34,7 +23,6 @@
   <script src="{{ '/assets/js/line.js' | relative_url }}{{ v }}"></script>
   <script defer src="{{ '/assets/js/site.js' | relative_url }}{{ v }}"></script>
 
-  {% include metadata-hook.html %}
   {% if jekyll.environment == 'production' and site.google_analytics.id != empty and site.google_analytics.id %}
     {% include google-analytics.html %}
   {% endif %}
