@@ -148,8 +148,8 @@
   }
 
   let active = null, target = null, preview, layout, room;
-  const lead = 560;
-  let pen = -lead, retreat = 0, stop = 0;
+  const lead = 1000;
+  let pen = -lead, pace = 0, retreat = 0, stop = 0;
   let wave = 1, flourish = 1;
 
   function size() {
@@ -180,7 +180,7 @@
     const center = w * (0.48 + 0.24 * clamp((wide / w - 0.2) * 4));
     const left = Math.max(start + 6, Math.min(w * 0.913 - width, center - width / 2));
     const base = (top + bottom + (height(line.top) + height(line.low)) * unit) / 2;
-    return { left, base, unit };
+    return { left, base, unit, top: height(line.top), low: height(line.low), span: line.width };
   }
 
   function readable(word) {
@@ -198,32 +198,26 @@
     if (!active) active = target;
     let shared = 0;
     while (active && target && shared < active.word.length && active.word[shared] === target.word[shared]) shared++;
-    stop = shared ? active.ends[shared - 1] : 0;
+    stop = shared ? active.ends[shared - 1] : target ? 0 : -lead; // with nothing to write next it runs home in one go
     retreat = active !== target && pen > stop ? pen - stop : 0;
     cord.wake();
   }
 
   function animate(dt) {
-    if (still.matches) {
-      active = target;
-      pen = active ? active.length : -lead;
-      wave = flourish = 1;
-      retreat = 0;
-      layout = null;
-    }
-    if (retreat && pen > stop) {
-      pen = Math.max(stop, pen - dt * Math.max(4200, retreat / 0.19));
-    } else {
-      retreat = 0;
-      if (target) {
-        active = target;
-        const left = active.length - pen;
-        const speed = Math.max(1550, Math.min(5000, left * 10), left * 4.2);
-        pen = Math.min(active.length, pen + dt * speed);
-      } else {
-        pen = Math.max(-lead, pen - dt * 3200);
-        if (pen === -lead) { active = null; layout = null; }
-      }
+    if (retreat && pen <= stop) retreat = 0;
+    if (!retreat && target) active = target;
+    const end = retreat ? stop : target ? active.length : -lead, left = end - pen;
+    // the pen gathers speed and slows into the end of the word, also when it has to turn around half way
+    const top = retreat ? Math.max(3400, retreat / 0.4) : Math.max(3000, left * 3.6);
+    const want = Math.sign(left) * Math.min(top, Math.abs(left) * 9 + 260);
+    pace += (want - pace) * (1 - Math.exp(-dt * (Math.abs(want) < Math.abs(pace) ? 45 : 15)));
+    const gear = pen < 0 ? 0.35 + 0.65 * smooth(clamp(-pen / 280)) : 1; // the way to the word is drawn longer than a letter, so meet the letters at their speed
+    let next = pen + pace * dt * gear;
+    if (pen > 0 && next < 0) next *= 0.35;
+    pen = Math.max(-lead, Math.min(active ? active.length : -lead, next));
+    if (left * (end - pen) <= 0) {
+      pen = end; pace = 0;
+      if (!retreat && !target) { active = null; layout = null; }
     }
     wave = Math.min(1, wave + dt * 1.25);
     flourish = Math.min(1, flourish + dt * 1.05);
@@ -234,7 +228,7 @@
       for (const k in goal) {
         const delta = goal[k] - layout[k];
         if (Math.abs(delta) < (k === 'unit' ? 0.0002 : 0.12)) layout[k] = goal[k];
-        else { layout[k] += delta * (1 - Math.exp(-dt * 24)); moving = true; }
+        else { layout[k] += delta * (1 - Math.exp(-dt * 14)); moving = true; }
       }
       if (pen !== active.length) moving = true;
     }
@@ -258,12 +252,12 @@
 
   function write(X, Y, dt) {
     const n = cord.n, r = cord.radius;
-    // Bound the interpolated pose too: a new descender can arrive before the baseline settles.
-    const top = height(active.top), low = height(active.low);
-    const u = Math.min(layout.unit, (room.bottom - room.top) / (top - low + 50), maxUnit(active));
-    const width = Math.min(u * room.stretch, room.available / active.width);
+    // Bound the pose on its way to the next word too, with bounds that travel along, or the word would jump there.
+    const { top, low, span: wide } = layout;
+    const u = Math.min(layout.unit, (room.bottom - room.top) / (top - low + 50), room.available / (wide * 0.84));
+    const width = Math.min(u * room.stretch, room.available / wide);
     const base = Math.max(room.top + (top + 24) * u, Math.min(layout.base, room.bottom + (low - 26) * u));
-    const left = Math.max(room.start + 4, Math.min(layout.left, cord.w * 0.92 - active.width * width));
+    const left = Math.max(room.start + 4, Math.min(layout.left, cord.w * 0.92 - wide * width));
     const x0 = X[n - 1], y0 = Y[n - 1], side = Math.max(r + 2, x0 * 0.36);
     const turn = x0 - side, start = base - 16 * u, span = left - x0;
     const bow = Math.min(u * 58, span * 0.16);
@@ -273,7 +267,12 @@
     bez(x, y, x0 + span * 0.3, start - bow, left - span * 0.33, start + bow * 1.8, left, start, 56);
 
     const weight = Math.min(r, u * (11.4 + room.compact * 1.4)), K = new Float32Array(n + x.length + active.X.length).fill(1);
-    const limit = clamp(1 + pen / lead) * (x.length - 1);
+    // how far the tip has come, by distance: the points are not evenly spaced, and counting them would speed the tip up half way
+    const far = [0];
+    for (let i = 1; i < x.length; i++) far.push(far[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]));
+    const reach = clamp(1 + pen / lead) * far.at(-1);
+    let limit = Math.max(0, far.findLastIndex(d => d <= reach));
+    if (limit < x.length - 1) limit += (reach - far[limit]) / (far[limit + 1] - far[limit]);
     for (let i = 1; i <= Math.ceil(limit); i++) {
       const t = Math.min(1, limit - i + 1);
       X.push(x[i - 1] + (x[i] - x[i - 1]) * t);
@@ -281,7 +280,8 @@
       K[X.length - 1] = 1 + (weight / r - 1) * smooth(clamp(i / 92));
     }
     const end = active.length;
-    const release = retreat ? Math.sin(Math.PI * (pen - stop) / retreat) : 0;
+    const keep = Math.max(0, stop); // the letters flap while they are pulled out, and are calm again when the last one is gone
+    const release = retreat ? Math.sin(Math.PI * clamp((pen - keep) / (retreat + stop - keep))) : 0;
     for (let i = 1; i < active.X.length && active.distance[i - 1] < pen; i++) {
       const d = active.distance[i], prev = active.distance[i - 1];
       const f = Math.min(1, (pen - prev) / (d - prev));
@@ -339,6 +339,7 @@
   };
   size();
   update();
+  if (still.matches && active) pen = active.length; // a saved draft is already written, only what the visitor does now is drawn
   still.addEventListener('change', () => cord.wake());
   hero.addEventListener('click', e => {
     if (e.target.closest('p,a,button,textarea,label')) return;
@@ -346,9 +347,9 @@
     const y = e.clientY - rect.top; // the line under the field; higher up a tap only plucks the rope
     if (y > room.bottom && cord.near(e.clientX - rect.left, y, cord.radius + 15) >= 0) area.focus();
   });
-  area.addEventListener('focus', () => { if (!still.matches) { wave = 0; cord.wake(); } });
+  area.addEventListener('focus', () => { wave = 0; cord.wake(); });
   form.addEventListener('click', e => {
-    if (e.target.closest('[data-send=mail],[data-send=gmail]') && !still.matches) {
+    if (e.target.closest('[data-send=mail],[data-send=gmail]')) {
       flourish = 0; wave = 0; cord.wake();
     }
   });

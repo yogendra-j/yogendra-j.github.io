@@ -18,9 +18,10 @@
   }
   const icon = (name) => $('#icons').content.querySelector('.icon-' + name).cloneNode(true);
   function flash(b, text, ok) { // show the outcome on a copy button, then put its label back
-    const label = $('span', b); b.was ??= label.textContent; label.textContent = text; $('.icon', b).replaceWith(icon(ok ? 'check' : 'copy'));
-    clearTimeout(b.timer); b.timer = setTimeout(() => { label.textContent = b.was; $('.icon', b).replaceWith(icon('copy')); }, 1600);
+    const label = $('span', b); b.was ??= label.textContent; b.style.minWidth = Math.floor(b.getBoundingClientRect().width) + 'px'; label.textContent = text; $('.icon', b).replaceWith(icon(ok ? 'check' : 'copy')); // its neighbours stay put
+    clearTimeout(b.timer); b.timer = setTimeout(() => { label.textContent = b.was; $('.icon', b).replaceWith(icon('copy')); b.style.minWidth = ''; }, 1600);
   }
+  function say(help, text) { if (help.textContent === text) return; help.textContent = text; help.animate([{ opacity: 0 }, { opacity: 1 }], 250); }
   const HELP = 'Your draft stays in this browser. You send it from your own email.';
   const forms = $$('[data-composer]').map((form) => {
     const area = $('textarea', form), label = $('label', form), help = $('.composer-help', form);
@@ -32,8 +33,8 @@
       $('[data-send=gmail]', form).href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + mail + '&su=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(whole());
     };
     area.addEventListener('input', () => {
-      set(area.value); help.textContent = HELP;
-      const cord = cords.get(form); if (!cord || cord.opt.signature || L.still.matches) return;
+      set(area.value); say(help, HELP);
+      const cord = cords.get(form); if (!cord || cord.opt.signature) return;
       ctx.font = getComputedStyle(area).font; // the ripple starts under the caret
       const before = area.value.slice(0, area.selectionStart).split('\n').pop(), w = area.clientWidth, first = area.value.indexOf('\n') < 0 ? parseFloat(getComputedStyle(area).textIndent) : 0;
       const x = (first + ctx.measureText(before).width) % w; cord.pluck(cord.n - 1 - x / L.step, 300);
@@ -42,16 +43,16 @@
     form.addEventListener('click', async (e) => {
       const start = e.target.closest('[data-start]'); if (start) { set(start.dataset.start); focusEnd(area); return; }
       const b = e.target.closest('[data-send]'); if (!b) return; const kind = b.dataset.send;
-      if (kind === 'clear') { set(''); area.focus(); help.textContent = 'Cleared.'; return; }
-      if (kind === 'copy') { const ok = await copy(whole()); flash(b, $('span', b).textContent, ok); help.textContent = ok ? 'Copied. Send it to ' + mail : 'Copy was blocked. The address is ' + mail; return; }
+      if (kind === 'clear') { set(''); area.focus(); say(help, 'Cleared.'); return; }
+      if (kind === 'copy') { const ok = await copy(whole()); flash(b, $('span', b).textContent, ok); say(help, ok ? 'Copied. Send it to ' + mail : 'Copy was blocked. The address is ' + mail); return; }
       if (b.href.length > 1900) { // some mail apps cut long links short
-        const ok = await copy(whole()); help.textContent = ok ? 'Long message, so it is also on your clipboard in case your mail app cuts it short.' : 'Long message. Check that the end of it is there before you send.'; return;
+        const ok = await copy(whole()); say(help, ok ? 'Long message, so it is also on your clipboard in case your mail app cuts it short.' : 'Long message. Check that the end of it is there before you send.'); return;
       }
-      help.textContent = kind === 'mail' ? 'Your mail app should be open now. If not, use Gmail, or copy the message and send it to ' + mail : 'Opened in Gmail. It goes out when you press send there.';
+      say(help, kind === 'mail' ? 'Your mail app should be open now. If not, use Gmail, or copy the message and send it to ' + mail : 'Opened in Gmail. It goes out when you press send there.');
     });
     return { form, area, show };
   });
-  function set(v) { draft = v; store(v); forms.forEach((f) => f.show()); }
+  function set(v) { draft = v; store(v); forms.forEach((f) => { f.form.classList.add('used'); f.show(); }); }
   function focusEnd(a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length); }
   forms.forEach((f) => f.show());
   let width = innerWidth; // a phone also calls it a resize when its address bar slides away mid scroll

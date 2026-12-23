@@ -451,20 +451,21 @@
       this.top = -190; this.frame = this.frame.bind(this);
       let sy = scrollY;
       addEventListener('scroll', () => { const d = scrollY - sy; sy = scrollY; if (!this.on || still.matches) return; const f = Math.max(-26, Math.min(26, d)); this.p.forEach((q, i) => { q.ox -= f * 0.0055 * i / this.N; q.oy += f * 0.005 * i / this.N; }); this.wake(); }, { passive: true });
-      link.addEventListener('pointerenter', () => { if (this.drag || still.matches) return; this.p.forEach((q, i) => { q.ox -= 0.11 * i / this.N; }); this.wake(); });
+      link.addEventListener('pointerenter', () => { if (this.drag) return; this.p.forEach((q, i) => { q.ox -= 0.11 * i / this.N; }); this.wake(); });
       link.addEventListener('dragstart', (e) => e.preventDefault());
-      link.addEventListener('pointerdown', (e) => { if (e.button || still.matches) return; link.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, bx: this.p[this.N - 1].x, by: this.p[this.N - 1].y, dx: 0, dy: 0 }; this.wake(); });
+      link.addEventListener('pointerdown', (e) => { if (e.button) return; link.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, bx: this.p[this.N - 1].x, by: this.p[this.N - 1].y, dx: 0, dy: 0 }; this.wake(); });
       link.addEventListener('pointermove', (e) => { const d = this.drag; if (!d) return; d.dx = e.clientX - d.x; d.dy = e.clientY - d.y; if (d.dy > 70) { this.drag = null; this.skip = true; setTimeout(() => { this.skip = false; }, 400); this.open(); } });
       const up = () => { if (this.drag && dist(this.drag.dx, this.drag.dy) > 8) { this.skip = true; setTimeout(() => { this.skip = false; }, 50); } this.drag = null; };
       link.addEventListener('pointerup', up); link.addEventListener('pointercancel', up);
       link.addEventListener('click', (e) => { if (this.skip) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     }
-    show(on) { if (on === this.on) return; this.on = on; this.link.classList.toggle('is-out', on); if (still.matches) { this.top = on ? -8 : -190; for (let i = 0; i < 1600; i++) this.sim(); } this.wake(); }
+    end() { return this.on || still.matches ? -8 : -190; } // with reduced motion it hangs there all the time, and fades in and out
+    show(on) { if (on === this.on) return; this.on = on; this.link.classList.toggle('is-out', on); if (still.matches && this.top !== -8) { this.top = -8; for (let i = 0; i < 4000; i++) this.sim(); } this.wake(); }
     tip() { const r = this.painter.canvas.getBoundingClientRect(), q = this.p[this.N - 1]; return [r.left + q.x, r.top + q.y]; }
     wake() { if (!this.live) { this.live = true; requestAnimationFrame(this.frame); } }
     sim() { // one 240th of a second
       const p = this.p; let e = 0;
-      p[0].ox = 150; p[0].oy = this.top; this.top += ((this.on ? -8 : -190) - this.top) * 0.0127; p[0].x = 150; p[0].y = this.top;
+      p[0].ox = 150; p[0].oy = this.top; this.top += (this.end() - this.top) * 0.0127; p[0].x = 150; p[0].y = this.top;
       for (let i = 1; i < this.N; i++) { const q = p[i], vx = (q.x - q.ox) * 0.996, vy = (q.y - q.oy) * 0.996; q.ox = q.x; q.oy = q.y; q.x += vx; q.y += vy + 0.01; }
       const d = this.drag, l = p[this.N - 1];
       for (let k = 0; k < 8; k++) {
@@ -476,14 +477,14 @@
     }
     frame(t) {
       const gap = this.last ? Math.min(60, t - this.last) : 16.7; this.last = t; this.owed = (this.owed || 0) + gap * 0.24;
-      let e = 9; if (still.matches) e = this.owed = 0; else while (this.owed >= 1) { this.owed--; e = this.sim(); }
-      const X = [], Y = [], part = still.matches ? 1 : this.owed, p = this.p.map((q) => ({ x: q.ox + (q.x - q.ox) * part, y: q.oy + (q.y - q.oy) * part }));
+      let e = 9; while (this.owed >= 1) { this.owed--; e = this.sim(); }
+      const X = [], Y = [], part = this.owed, p = this.p.map((q) => ({ x: q.ox + (q.x - q.ox) * part, y: q.oy + (q.y - q.oy) * part }));
       for (let i = 0; i < this.N - 1; i++) { const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(this.N - 1, i + 2)]; for (let j = 0; j < 5; j++) { const t = j / 5, t2 = t * t, t3 = t2 * t; for (const [A, k] of [[X, 'x'], [Y, 'y']]) A.push(0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3)); } }
       const l = p[this.N - 1], m = p[this.N - 2]; X.push(l.x); Y.push(l.y);
       this.painter.draw(X, Y, X.length, 7, 26);
       const tilt = Math.max(-0.5, Math.min(0.5, Math.atan2(m.x - l.x, l.y - m.y)));
       this.link.style.transform = 'translate(' + (l.x - 150).toFixed(1) + 'px,' + l.y.toFixed(1) + 'px) rotate(' + tilt.toFixed(3) + 'rad)';
-      if (e > 0.006 || this.drag || Math.abs(this.top - (this.on ? -8 : -190)) > 0.3) requestAnimationFrame(this.frame); else { this.live = false; this.last = 0; }
+      if (e > 0.006 || this.drag || Math.abs(this.top - this.end()) > 0.3) requestAnimationFrame(this.frame); else { this.live = false; this.last = 0; }
     }
   }
 
