@@ -36,7 +36,7 @@
       const cord = cords.get(form); if (!cord || cord.opt.signature) return;
       ctx.font = getComputedStyle(area).font; // the ripple starts under the caret
       const before = area.value.slice(0, area.selectionStart).split('\n').pop(), w = area.clientWidth, first = area.value.indexOf('\n') < 0 ? parseFloat(getComputedStyle(area).textIndent) : 0;
-      const x = (first + ctx.measureText(before).width) % w; cord.pulse(cord.n - 1 - x / L.step, 11);
+      const x = (first + ctx.measureText(before).width) % w; cord.pluck(cord.n - 1 - x / L.step, 300);
     });
     form.addEventListener('submit', (e) => e.preventDefault());
     form.addEventListener('click', async (e) => {
@@ -74,7 +74,7 @@
     const f = forms.find((q) => q.form.id === 'sheet');
     if (!sheetCord && document.documentElement.classList.contains('cords')) {
       try {
-        sheetCord = new L.Cord($('.sheet-in'), (h) => { const w = h.clientWidth, X = [w * 0.86], Y = [-30]; L.tail(X, Y, h, f.area, 0.93); return [X, Y, wide.matches ? 9 : 6]; }, { tone: L.MAROON, tip: true, gain: 1, tap: () => f.area.focus() });
+        sheetCord = new L.Cord($('.sheet-in'), (h) => { const w = h.clientWidth, X = [w * 0.86], Y = [-30]; L.tail(X, Y, h, f.area, 0.93); return [X, Y, wide.matches ? 9 : 6]; }, { tone: L.MAROON, tip: true, tap: () => f.area.focus() });
         cords.set(f.form, sheetCord); new ResizeObserver(() => { if (sheet.open) sheetCord.measure(); }).observe(f.area);
       } catch { document.documentElement.classList.remove('cords'); }
     }
@@ -99,8 +99,8 @@
     // figures further down keep their SVG line until the cord is drawn over it, one at a time and well before they scroll in
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return; io.unobserve(e.target);
-      const fig = e.target, row = fig.closest('a');
-      idle(() => { if (!fig.cord) fig.classList.add('fade'); const cord = L.figure(fig); if (cord && row) row.addEventListener('pointerenter', () => cord.pulse(20, 22, 12)); });
+      const fig = e.target;
+      idle(() => { if (!fig.cord) fig.classList.add('fade'); L.figure(fig); });
     }), { rootMargin: '150% 0px' });
     $$('[data-cord]').forEach((f) => io.observe(f));
     addEventListener('load', () => { idle(sheetRope); idle(() => { const face = $('.end .face'); if (face) face.loading = 'eager'; }); }); // both ready before they are needed

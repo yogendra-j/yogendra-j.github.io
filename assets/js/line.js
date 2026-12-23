@@ -21,10 +21,10 @@
 
   const VERT = `#version 300 es
   in vec2 p; in vec2 n; in float u; in float v; in float k; in float w; // k: thickness, w: distance along the weave
-  uniform vec2 size; uniform float radius, total, spread, back; uniform vec2 shift;
+  uniform vec2 size; uniform float radius, total, spread, back, up; uniform vec2 shift;
   out vec2 vn; out float vu, vv, vw;
   void main() {
-    vec2 q = (p + n * v * radius * k * spread + shift * k) / size * 2.0 - 1.0;
+    vec2 q = (p + vec2(0.0, up) + n * v * radius * k * spread + shift * k) / size * 2.0 - 1.0;
     vn = n; vu = u; vv = v; vw = w;
     gl_Position = vec4(q.x, -q.y, 0.96 - 1.92 * clamp((u - back) / total, 0.0, 1.0), 1.0);
   }`;
@@ -68,18 +68,19 @@
       }
       gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) || 'no program');
       gl.useProgram(pr);
-      this.u = {}; for (const k of ['size', 'radius', 'total', 'spread', 'back', 'shift', 'tipLen', 'cap', 'piece', 'shadow', 'base', 'fleck', 'tip', 'shade']) this.u[k] = gl.getUniformLocation(pr, k);
+      this.u = {}; for (const k of ['size', 'radius', 'total', 'spread', 'back', 'up', 'shift', 'tipLen', 'cap', 'piece', 'shadow', 'base', 'fleck', 'tip', 'shade']) this.u[k] = gl.getUniformLocation(pr, k);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       [['p', 2, 0], ['n', 2, 8], ['u', 1, 16], ['v', 1, 20], ['k', 1, 24], ['w', 1, 28]].forEach(([k, n, off]) => { const l = gl.getAttribLocation(pr, k); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, off); });
       gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
       gl.uniform3fv(this.u.base, tone.base); gl.uniform3fv(this.u.fleck, tone.fleck); gl.uniform3fv(this.u.tip, tone.tip); gl.uniform4fv(this.u.shade, tone.shade);
     }
-    size(w, h, scale = 2) {
+    size(w, h, scale = 2, up = 0) {
       const r = Math.min(devicePixelRatio || 1, scale);
       this.w = w; this.h = h; this.canvas.width = Math.round(w * r); this.canvas.height = Math.round(h * r);
-      this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      this.gl.viewport(0, 0, this.canvas.width, this.canvas.height); this.gl.uniform1f(this.u.up, up);
     }
-    draw(x, y, n, radius, tipLen, thick = null, piece = false) {
+    // rest: the length of each step before the rope was moved, so the weave travels with the rope instead of sliding along it
+    draw(x, y, n, radius, tipLen, thick = null, piece = false, rest = null) {
       const gl = this.gl; gl.depthMask(true); if (!piece) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
       if (n < 3) return;
       if (!this.buf || this.buf.length < n * 16) this.buf = new Float32Array(n * 16 + 1600);
@@ -88,7 +89,7 @@
         const a = i ? i - 1 : 0, c = i < n - 1 ? i + 1 : i, tx = x[c] - x[a], ty = y[c] - y[a], l = Math.hypot(tx, ty);
         if (l > 1e-4) { nx = -ty / l; ny = tx / l; }
         if (thick) t = thick[i];
-        if (i) { const s = Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]); u += s; w += s / (radius * t); }
+        if (i) { const s = Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]); u += s; w += (rest ? rest[i] : s) / (radius * t); }
         for (let s = -1; s < 2; s += 2) { b[k++] = x[i]; b[k++] = y[i]; b[k++] = nx; b[k++] = ny; b[k++] = u; b[k++] = s; b[k++] = t; b[k++] = w; }
       }
       gl.bufferData(gl.ARRAY_BUFFER, b.subarray(0, n * 16), gl.DYNAMIC_DRAW);
@@ -127,10 +128,15 @@
     for (let i = 1; i <= n; i++) { const t = i / n, v = 1 - t, a = v * v * v, b = 3 * v * v * t, c = 3 * v * t * t, d = t * t * t; X.push(a * x0 + b * x1 + c * x2 + d * x3); Y.push(a * y0 + b * y1 + c * y2 + d * y3); }
   }
 
+  // ---------- the rope
+  const RATE = 1 / 240, PULL = 90; // physics step; the spring that brings the rope home
+  const bell = (d, w) => Math.exp(-0.5 * (d / w) ** 2);
+  const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+
   class Cord {
     // shape(host) returns [X, Y, radius]
     constructor(host, shape, opt = {}) {
-      Object.assign(this, { host, shape, opt, live: false, n: 0, follow: 0, idx: -1, pulled: null, cut: 0 });
+      Object.assign(this, { host, shape, opt, live: false, n: 0, m: 0, size: 0, spare: 0, grip: null, free: 0, stiff: 0, loose: 0, goal: 0 });
       const c = this.canvas = document.createElement('canvas'); c.className = 'cord'; c.setAttribute('aria-hidden', 'true');
       this.painter = new Painter(c, opt.tone || MARIGOLD);
       host.prepend(c);
@@ -140,8 +146,8 @@
       const resize = new ResizeObserver(() => this.measure());
       resize.observe(host);
       if (opt.signature) resize.observe(opt.signature.form);
-      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen && !opt.signature && !this.met) { this.met = true; setTimeout(() => this.stir(), 350); } this.wake(); }, { rootMargin: '-8% 0px' }).observe(host);
-      if (!opt.signature) this.pointer();
+      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen && !opt.signature && !this.met) { this.met = true; setTimeout(() => this.pluck(this.n * 0.12, 150), 350); } this.wake(); }, { rootMargin: '-8% 0px' }).observe(host);
+      cords.push(this);
     }
     measure() {
       if (this.dead) return;
@@ -152,25 +158,17 @@
         if (this.w === w && this.h === h && this.bottom === y) return;
         this.bottom = y;
       }
-      const [px, py, radius] = this.shape(this.host), [X, Y] = even(px, py), n = X.length;
-      const grow = (old) => { const a = new Float32Array(n); if (old) a.set(old.subarray(0, Math.min(n, old.length))); return a; };
-      const ox = this.hx, oy = this.hy, on = this.n;
-      this.dx = grow(this.dx); this.dy = grow(this.dy); this.vx = grow(this.vx); this.vy = grow(this.vy);
-      this.hx = Float32Array.from(X); this.hy = Float32Array.from(Y); this.x = new Float32Array(n); this.y = new Float32Array(n);
-      // same width, new height: the field grew a line, so let the cord travel there
-      if (on && !this.opt.signature && !still.matches && this.w === w) for (let i = 0; i < Math.min(n, on); i++) { const ex = ox[i] - X[i], ey = oy[i] - Y[i]; if (Math.hypot(ex, ey) < 90) { this.dx[i] += ex; this.dy[i] += ey; this.follow = 420; } }
-      this.n = n; this.radius = radius; this.cut = n - 1; this.idx = -1; this.pulled = null;
-      const height = this.opt.signature ? Math.ceil(Y[n - 1] + 3 * radius) : h;
-      if (this.w !== w || this.painter.h !== height) {
-        if (this.opt.signature) this.canvas.style.height = height + 'px';
-        this.painter.size(w, height, this.opt.signature ? Math.min(1.75, Math.sqrt(3200000 / (w * height))) : 2);
-      }
-      this.w = w; this.h = h;
+      const [px, py, radius] = this.shape(this.host), [X, Y] = even(px, py), n = X.length, on = this.n;
+      this.hx = Float32Array.from(X); this.hy = Float32Array.from(Y);
+      if (this.w !== w) { this.rest(); this.grip = null; } else this.carry = 90; // same width, new height: the field grew a line, so let the cord travel there
+      this.n = n; this.radius = radius; this.w = w; this.h = h;
+      this.tall = this.opt.signature ? Math.ceil(Y[n - 1] + 3 * radius) : h;
+      this.tied = [this.hx, this.hy]; if (this.loose) { this.anchor = n >> 1; this.slip(); }
+      this.stretch();
       // paint in this same turn: sizing cleared the canvas, and the SVG line may only go once the cord is there
-      for (let i = 0; i < n; i++) { this.x[i] = X[i] + this.dx[i]; this.y[i] = Y[i] + this.dy[i]; }
       if (this.writer) this.writer.resize();
       else {
-        this.paint();
+        this.paint(0);
         if (!on) {
           // A flush alone can leave the first draw queued until the compositor reads the canvas.
           const gl = this.painter.gl;
@@ -180,102 +178,221 @@
       }
       this.host.classList.add('has-cord'); this.wake();
     }
-    paint() { this.painter.draw(this.x, this.y, this.n, this.radius, this.opt.tip ? this.radius * 3.4 : 0); }
-    // a small ripple when the cord is first seen
-    stir() {
-      if (still.matches || !this.n || this.n > 2200) return;
-      this.calm = true;
-      const w = 48 / DS, c = Math.round(this.n * 0.12 + w * 3);
-      for (let j = Math.max(1, Math.round(c - w * 3)); j < Math.min(this.n - 1, c + w * 3); j++) { const q = (j - c) / w; this.vy[j] += this.radius * 0.035 * q * Math.exp(-0.5 * q * q) * 4 / DS; }
+    // the canvas is as big as its figure, and grows past it only while the rope is pulled
+    stretch(out = false) {
+      const { w, h, tall, opt, host, canvas } = this, room = phone ? 130 : 240;
+      const up = out && !opt.tip ? room : 0, down = !out ? 0 : opt.tip ? Math.min(room, h - tall) : room, all = tall + up + down;
+      this.out = out; this.up = up; this.down = down; host.classList.toggle('pulled', out);
+      if (this.painter.w === w && this.painter.h === all) return;
+      canvas.style.height = all + 'px'; canvas.style.top = -up + 'px';
+      this.painter.size(w, all, opt.signature ? Math.min(1.75, Math.sqrt(3200000 / (w * tall))) : Math.min(2, Math.sqrt((out ? 2400000 : 4500000) / (w * all))), up);
+    }
+    rest() { this.free = 0; for (let k = 0; k < this.m * F; k += F) this.d.fill(0, k + 3, k + 7); }
+    wake() { if (this.live || this.dead || !this.seen && !this.grip) return; this.live = true; this.last = 0; this.quiet = 0; requestAnimationFrame(this.frame); }
+    near(x, y, max) { let best = -1, bd = max * max; const n = this.x.length; for (let i = 0; i < n; i++) { const a = this.x[i] - x, b = this.y[i] - y, d = a * a + b * b; if (d < bd) { bd = d; best = i; } } this.gap = Math.sqrt(bd); return best; }
+    node(i) { let j = 1; while (j < this.m - 2 && this.d[j * F] < i) j++; return j; }
+    // flick the rope at a sample; the flick runs off along it both ways
+    pluck(i, speed) {
+      if (still.matches || !this.m) return;
+      const c = this.node(i), { d } = this, a = (c - 1) * F, b = (c + 1) * F, tx = d[b + 1] - d[a + 1], ty = d[b + 2] - d[a + 2], l = Math.hypot(tx, ty) || 1;
+      for (let j = Math.max(1, c - 12); j < Math.min(this.m - 1, c + 13); j++) { const f = speed * bell(j - c, 4), k = j * F; d[k + 5] += ty / l * f; d[k + 6] -= tx / l * f; }
       this.wake();
     }
-    wake() { if (this.live || this.dead || !this.seen) return; this.live = true; this.last = 0; requestAnimationFrame(this.frame); }
-    // push the cord near a sample; it runs off along the cord in both directions
-    pulse(i, amp, wide = 9) {
-      if (still.matches || !this.n) return;
-      this.calm = false;
-      i = Math.max(4, Math.min(this.n - 4, Math.round(i)));
-      const a = Math.max(0, i - 1), b = Math.min(this.n - 1, i + 1), tx = this.hx[b] - this.hx[a], ty = this.hy[b] - this.hy[a], l = Math.hypot(tx, ty) || 1;
-      for (let j = Math.max(1, i - wide * 3); j < Math.min(this.n - 1, i + wide * 3); j++) { const f = amp * Math.exp(-0.5 * ((j - i) / wide) ** 2); this.dx[j] += -ty / l * f; this.dy[j] += tx / l * f; }
-      this.wake();
+    hold(i, x, y) {
+      const j = this.node(i), k = j * F, { d } = this;
+      this.grip = { j, ox: d[k + 1] + d[k + 3] - x, oy: d[k + 2] + d[k + 4] - y, x, y, sx: x, sy: y }; this.free = 1; this.wake();
     }
-    near(x, y, max) { let best = -1, bd = max * max; for (let i = 0; i < this.n; i++) { const a = this.x[i] - x, b = this.y[i] - y, d = a * a + b * b; if (d < bd) { bd = d; best = i; } } return best; }
-    atTip(i) { return this.opt.tip && i > this.n - 80 / DS; }
-    pointer() {
-      const h = this.host; let lx = 0, ly = 0, had = false;
-      const at = (e) => { const r = h.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-      h.addEventListener('pointermove', (e) => {
-        const [x, y] = at(e);
-        if (this.idx >= 0 || this.pulled) { this.px = x; this.py = y; this.moved = Math.max(this.moved, Math.hypot(x - this.sx, y - this.sy)); this.wake(); return; }
-        if (e.pointerType === 'mouse' && !still.matches) {
-          const i = this.near(x, y, this.radius + 16);
-          if (had && i >= 0) {
-            const mx = Math.max(-9, Math.min(9, x - lx)), my = Math.max(-9, Math.min(9, y - ly));
-            for (let j = Math.max(1, i - 16); j < Math.min(this.n - 1, i + 16); j++) { const f = 0.34 * Math.exp(-0.5 * ((j - i) / 6) ** 2); this.dx[j] += mx * f; this.dy[j] += my * f; }
-            this.wake();
-          }
-          h.classList.toggle('can-grab', i >= 0 && !e.target.closest('a,button,textarea,label'));
+    drop() {
+      if (this.goal) this.goal = this.goal > 0.3 ? 1 : 0;
+      this.grip = null; this.wake();
+    }
+    // The tangle gives way for good. Its loops shrink, and the rope they held runs out past the edges of the window.
+    slip() {
+      const [bx, by] = this.tied, n = this.n, { w, h } = this, t = this.loose * this.loose * (3 - 2 * this.loose), from = this.anchor;
+      const X = new Float32Array(n), Y = new Float32Array(n), at = (i) => { const f = i / (n - 1); return [bx[i] + (bx[0] + (bx[n - 1] - bx[0]) * f - bx[i]) * t, by[i] + (by[0] + (by[n - 1] - by[0]) * f - h * 0.05 * Math.sin(f * 9) * Math.sin(f * Math.PI) - by[i]) * t]; };
+      [X[from], Y[from]] = at(from);
+      for (const s of [-1, 1]) { // the part in the hand stays, both sides of it run out
+        let [x0, y0] = [X[from], Y[from]], acc = 0, o = from + s;
+        for (let q = o; q >= 0 && q < n; q += s) {
+          const [x1, y1] = at(q), l = Math.hypot(x1 - x0, y1 - y0) || 1e-6; let p = DS - acc;
+          for (; p <= l && o >= 0 && o < n; p += DS, o += s) { X[o] = x0 + (x1 - x0) * p / l; Y[o] = y0 + (y1 - y0) * p / l; }
+          acc = l - (p - DS); x0 = x1; y0 = y1;
         }
-        lx = x; ly = y; had = true;
-      });
-      h.addEventListener('pointerleave', () => { had = false; });
-      h.addEventListener('pointerdown', (e) => {
-        if (e.button || still.matches || e.target.closest('a,button,textarea,label')) return;
-        const [x, y] = at(e), i = this.near(x, y, this.radius + (e.pointerType === 'mouse' ? 12 : 20)); if (i < 0) return;
-        if (e.pointerType !== 'mouse' && !this.atTip(i)) { this.pulse(i, 16, 12); return; } // a finger plucks it; scrolling stays free
-        e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('grabbing');
-        this.px = this.sx = x; this.py = this.sy = y; this.moved = 0;
-        if (this.atTip(i)) this.pulled = { x: this.hx[this.n - 1], y: this.hy[this.n - 1], held: true }; else this.idx = i;
-        this.wake();
-      });
-      const up = () => { if (this.pulled) this.pulled.held = false; if ((this.idx >= 0 || this.pulled) && this.moved < 5 && this.opt.tap) this.opt.tap(); this.idx = -1; h.classList.remove('grabbing'); };
-      h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
-      // keep the page still while a finger holds the loose end
-      h.addEventListener('touchstart', (e) => { const t = e.touches[0], r = h.getBoundingClientRect(); if (!still.matches && !e.target.closest('a,button,textarea,label') && this.atTip(this.near(t.clientX - r.left, t.clientY - r.top, this.radius + 20))) e.preventDefault(); }, { passive: false });
+        for (; o >= 0 && o < n; o += s) { X[o] = X[o - s] + s * DS; Y[o] = y0; }
+      }
+      this.hx = X; this.hy = Y;
     }
-    step() {
-      const { dx, dy, vx, vy, n, idx } = this, c = 0.82, k = 0.0005, g = this.follow > 0 ? 0.985 : this.calm ? 0.994 : 0.9975, f = this.follow-- > 0 ? 0.988 : 1; let e = 0; // follow: catch up quickly with a field that grew
-      for (let i = 1; i < n - 1; i++) {
-        vx[i] = (vx[i] + c * 0.5 * (dx[i - 1] + dx[i + 1] - 2 * dx[i]) - k * dx[i]) * g;
-        vy[i] = (vy[i] + c * 0.5 * (dy[i - 1] + dy[i + 1] - 2 * dy[i]) - k * dy[i]) * g;
+    // Move the rope for one frame. X and Y come in as its settled shape and leave as where it is now.
+    flex(X, Y, dt) {
+      const n = X.length, r = this.radius, seg = Math.max(9, r * 1.15); let { d } = this;
+      if (!this.len || this.len.length < n) this.len = new Float32Array(n + 600);
+      if (!d || d.length < n * F / 2 + 4 * F) { const old = d; d = this.d = new Float32Array(n * F / 2 + 400 * F); if (old) d.set(old); }
+      // beads along the settled shape: sample, home x y, offset x y, speed x y, length to the one before, how far it hangs free, lean x y
+      const { len, carry, grip } = this, had = this.m; let m = 0, run = 0; len[0] = 0;
+      for (let i = 0; i < n; i++) {
+        if (i) run += len[i] = Math.hypot(X[i] - X[i - 1], Y[i] - Y[i - 1]);
+        if (i && run < seg && i < n - 1) continue;
+        const k = m * F;
+        if (m >= had) d.fill(0, k, k + F);
+        else if (carry) { const ex = d[k + 1] - X[i], ey = d[k + 2] - Y[i]; if (Math.abs(ex) + Math.abs(ey) < carry) { d[k + 3] += ex; d[k + 4] += ey; } }
+        d[k] = i; d[k + 1] = X[i]; d[k + 2] = Y[i]; for (const [s, o] of BEND) if (m >= s) d[k + o] = Math.min(Math.hypot(X[i] - d[k - s * F + 1], Y[i] - d[k - s * F + 2]), 5 * r * Math.sin(Math.min(1.57, s * seg / (5 * r)))); d[k + 7] = m ? Math.hypot(X[i] - d[k - F + 1], Y[i] - d[k - F + 2]) : 0; m++; run = 0;
       }
-      for (let i = 1; i < n - 1; i++) { // a little stiffness keeps ripples smooth
-        vx[i] += 0.02 * (vx[i - 1] + vx[i + 1] - 2 * vx[i]); vy[i] += 0.02 * (vy[i - 1] + vy[i + 1] - 2 * vy[i]);
-        dx[i] = dx[i] * f + vx[i]; dy[i] = dy[i] * f + vy[i]; const a = Math.abs(dx[i]) + Math.abs(dy[i]) + 8 * (Math.abs(vx[i]) + Math.abs(vy[i])); if (a > e) e = a;
+      const end = this.opt.tip ? m : m - 1; // only a loose tip is free, other ends are tied outside the window
+      for (const j of end < m ? [0, m - 1] : [0]) d.fill(0, j * F + 3, j * F + 7);
+      this.m = m; this.carry = 0; this.x = X; this.y = Y;
+      if (still.matches) { this.rest(); return false; }
+      if (!dt) { this.place(X, Y); return false; }
+
+      let leaning = false, pull = 0, gx = 0, gy = 0;
+      if (grip) {
+        grip.j = Math.min(grip.j, end - 1);
+        const k = grip.j * F, ease = Math.exp(-dt * 6); grip.ox *= ease; grip.oy *= ease;
+        gx = clamp(grip.x + grip.ox, 2 * r, this.w - 2 * r) - d[k + 1]; gy = clamp(grip.y + grip.oy, 2.5 * r - this.up, this.tall + this.down - 2.5 * r) - d[k + 2];
+        pull = Math.hypot(grip.x - grip.sx, grip.y - grip.sy); grip.k = k;
+      } else if (this.free) this.free = this.free < 0.004 ? 0 : this.free * Math.exp(-dt * 6);
+      this.stiff = grip ? 1 : this.stiff * Math.exp(-dt * 6); // eases off after a pull, so that no curl gets stuck
+      if (grip) { this.lift = clamp((pull - 4) / 90); this.span = 130 + pull * 0.7; this.from = grip.j; }
+      const box = hand.on && !grip && !hand.cord && usable(this) ? this.host.getBoundingClientRect() : null;
+      const cx = box ? hand.x - box.left : 0, cy = box ? hand.y - box.top : 0, reach = clamp(this.w * 0.15, 110, 240) * (r < 6 ? 0.7 : 1), most = 14 + r * 2.4;
+      for (let j = 0, s = 0; j < m; j++) {
+        const k = j * F; d[k + 9] = d[k + 10] = 0;
+        // the rope hangs free around the hand, and less so further along
+        d[k + 8] = this.free ? this.free * this.lift * Math.exp(-(((j - this.from) * seg / this.span) ** 2)) : 0;
+        if (!box || !j || j >= end) continue;
+        const ex = cx - d[k + 1], ey = cy - d[k + 2], far = Math.hypot(ex, ey); if (far >= reach) continue;
+        // lean toward the cursor: mostly sideways, a little along the rope, and never past it
+        const near = 1 - (far / reach) ** 2, a = Math.max(0, k - F), b = Math.min((m - 1) * F, k + F), tx = d[b + 1] - d[a + 1], ty = d[b + 2] - d[a + 2], tl = Math.hypot(tx, ty) || 1;
+        const f = Math.min(most * near * near, far * 0.85) / (far || 1), along = 0.6 * (ex * tx + ey * ty) / (tl * tl);
+        d[k + 9] = f * (ex - along * tx); d[k + 10] = f * (ey - along * ty); leaning = true;
       }
-      if (idx > 0) for (let j = Math.max(1, idx - 5); j < Math.min(n - 1, idx + 6); j++) { dx[j] = this.px - this.hx[idx]; dy[j] = this.py - this.hy[idx]; vx[j] = vy[j] = 0; } // held between two fingers, not on a pin
-      return e;
+
+      this.spare = Math.min(this.spare + dt, 0.036); let speed = 0;
+      for (; this.spare >= RATE; this.spare -= RATE) speed = this.step(end, gx, gy);
+      let off = 0; for (let k = F; k < m * F; k += F) off = Math.max(off, Math.abs(d[k + 3]) + Math.abs(d[k + 4]));
+      this.quiet = speed < 2.5 ? this.quiet + 1 : 0;
+      const busy = this.quiet < 10 || !grip && (!!this.free || !leaning && off > 0.12);
+      if (!busy && !leaning && !grip) { this.rest(); if (this.out) this.stretch(); } // home, exactly
+      if (grip) { // drawn a little rounder than it is held
+        const k = grip.k, a = k - F, b = Math.min(k + F, (m - 1) * F), x = d[k + 3], y = d[k + 4];
+        d[k + 3] = 0.4 * x + 0.3 * (d[a + 1] + d[a + 3] + d[b + 1] + d[b + 3]) - 0.6 * d[k + 1]; d[k + 4] = 0.4 * y + 0.3 * (d[a + 2] + d[a + 4] + d[b + 2] + d[b + 4]) - 0.6 * d[k + 2];
+        this.place(X, Y); d[k + 3] = x; d[k + 4] = y;
+      } else this.place(X, Y);
+      return busy;
+    }
+    step(end, gx, gy) {
+      const { d, grip } = this, h = RATE, last = end * F, held = grip ? grip.k : -1; let speed = 0;
+      for (let k = F; k < last; k += F) {
+        const free = d[k + 8], home = PULL * (1 - 0.985 * free), slow = Math.exp(-h * (5 - 3 * free));
+        d[k + 11] = d[k + 3]; d[k + 12] = d[k + 4];
+        // neighbours share their speed, which is what makes it rope and not jelly
+        const a = k - F, b = k + F < last ? k + F : k, sx = 0.5 * (d[a + 5] + d[b + 5]) - d[k + 5], sy = 0.5 * (d[a + 6] + d[b + 6]) - d[k + 6];
+        d[k + 5] = (d[k + 5] + 0.12 * sx + h * home * (d[k + 9] - d[k + 3])) * slow;
+        d[k + 6] = (d[k + 6] + 0.12 * sy + h * (home * (d[k + 10] - d[k + 4]) + 2300 * free)) * slow;
+      }
+      for (let k = F; k < last; k += F) { d[k + 3] += d[k + 5] * h; d[k + 4] += d[k + 6] * h; }
+      if (held >= 0) { d[held + 3] = gx; d[held + 4] = gy; }
+      // a bend spreads over a few beads, and no stretch of rope gets longer than it is
+      for (let k = F; k < last - F; k += F) if (k !== held) {
+        const a = k - F, b = k + F, free = d[k + 8], f = 0.05 + 0.3 * Math.min(1, free * 2.5), own = Math.min(1, free * 4); // hanging rope also forgets the bends it was laid in
+        d[k + 3] += f * (0.5 * (d[a + 3] + d[b + 3] + own * (d[a + 1] + d[b + 1])) - d[k + 3] - own * d[k + 1]); d[k + 4] += f * (0.5 * (d[a + 4] + d[b + 4] + own * (d[a + 2] + d[b + 2])) - d[k + 4] - own * d[k + 2]);
+      }
+      for (let pass = 0; pass < 6; pass++) for (let q = F; q < last; q += F) {
+        const k = pass & 1 ? last - q : q, a = k - F, x = d[k + 1] + d[k + 3] - d[a + 1] - d[a + 3], y = d[k + 2] + d[k + 4] - d[a + 2] - d[a + 4], l = Math.sqrt(x * x + y * y) || 1, max = d[k + 7] * 1.01; if (l <= max) continue;
+        const f = 1 - max / l, fa = !a || a === held ? 0 : k === held ? 1 : 0.5, fb = k === held ? 0 : 1 - fa;
+        d[a + 3] += x * f * fa; d[a + 4] += y * f * fa; d[k + 3] -= x * f * fb; d[k + 4] -= y * f * fb;
+      }
+      // it cannot fold tighter than its own thickness allows
+      for (let pass = 0; pass < 2; pass++) for (const [s, o] of BEND) for (let k = (s + 1) * F; k < last; k += F) {
+        const a = k - s * F, x = d[k + 1] + d[k + 3] - d[a + 1] - d[a + 3], y = d[k + 2] + d[k + 4] - d[a + 2] - d[a + 4], l = Math.sqrt(x * x + y * y) || 1; if (l >= d[k + o]) continue;
+        const f = 0.35 * this.stiff * (1 - d[k + o] / l), fa = a === held ? 0 : 0.5, fb = k === held ? 0 : 0.5;
+        d[a + 3] += x * f * fa; d[a + 4] += y * f * fa; d[k + 3] -= x * f * fb; d[k + 4] -= y * f * fb;
+      }
+      for (let k = F; k < last; k += F) {
+        const vx = d[k + 5] = clamp((d[k + 3] - d[k + 11]) / h, -3000, 3000), vy = d[k + 6] = clamp((d[k + 4] - d[k + 12]) / h, -3000, 3000);
+        speed = Math.max(speed, Math.abs(vx) + Math.abs(vy));
+      }
+      return speed;
+    }
+    shift(i) { const k = this.node(i) * F; return [this.d[k + 3], this.d[k + 4]]; }
+    // carry the beads' offsets over to every sample between them
+    place(X, Y) {
+      const { d, m } = this, top = (m - 1) * F;
+      for (let k = 0; k < top; k += F) {
+        const a = Math.max(0, k - F), b = k + F, c = Math.min(top, b + F), i0 = d[k], i1 = d[b];
+        for (let o = 3; o < 5; o++) {
+          const A = o === 3 ? X : Y, p = d[a + o], q = d[k + o], u = d[b + o], v = d[c + o]; if (!p && !q && !u && !v) continue;
+          for (let i = i0; i < i1; i++) { const t = (i - i0) / (i1 - i0); A[i] += q + 0.5 * t * (u - p + t * (2 * p - 5 * q + 4 * u - v + t * (3 * (q - u) + v - p))); }
+        }
+      }
+      X[X.length - 1] += d[top + 3]; Y[Y.length - 1] += d[top + 4];
+    }
+    paint(dt) {
+      const { grip } = this;
+      if (this.host.matches('.fig-lost')) {
+        if (grip) { const pull = Math.hypot(grip.x - grip.sx, grip.y - grip.sy); if (!this.loose) this.anchor = this.d[grip.j * F]; if (this.loose < 1) this.goal = Math.max(this.goal, clamp((pull - 40) / (this.w * 0.3))); }
+        if (this.loose !== this.goal && dt) { const by = (this.goal - this.loose) * (1 - Math.exp(-dt * (grip ? 9 : 4))); this.loose = Math.abs(this.goal - this.loose) < 0.002 ? this.goal : this.loose + by; this.slip(); this.quiet = 0; }
+      }
+      const X = this.hx.slice(), Y = this.hy.slice(), busy = this.flex(X, Y, dt);
+      this.painter.draw(X, Y, this.n, this.radius, this.opt.tip ? this.radius * 3.4 : 0, null, false, this.len);
+      return busy || this.loose !== this.goal;
     }
     frame(t) {
       if (this.dead) return;
       const dt = Math.min(0.034, this.last ? (t - this.last) / 1000 : 0.016); this.last = t;
-      if (this.opt.signature) {
-        this.live = this.seen && !!this.writer?.paint(dt);
-        if (this.live) requestAnimationFrame(this.frame);
-        return;
-      }
-      const { hx, hy, dx, dy, x, y, n } = this; let busy = 0;
-      if (!still.matches) for (let s = Math.max(1, Math.round(dt * 780)); s--;) busy = this.step(); else { dx.fill(0); dy.fill(0); }
-      const last = n - 1;
-      if (this.pulled) {
-        const p = this.pulled, tx = p.held ? this.px : hx[last], ty = p.held ? this.py : hy[last];
-        p.x += (tx - p.x) * Math.min(1, dt * (p.held ? 24 : 7)); p.y += (ty - p.y) * Math.min(1, dt * (p.held ? 24 : 7));
-        const out = Math.hypot(p.x - hx[last], p.y - hy[last]); let c = last;
-        while (c > 40 && (last - c) * DS < Math.hypot(hx[c] - p.x, hy[c] - p.y) + out * (this.opt.gain || 1)) c--;
-        this.cut += (c - this.cut) * Math.min(1, dt * 12);
-        if (!p.held && out < 0.7 && last - this.cut < 1.5) { this.pulled = null; this.cut = last; }
-        busy = 9;
-      }
-      const cut = this.pulled ? Math.max(20, Math.min(last, Math.round(this.cut))) : last;
-      for (let i = 0; i <= cut; i++) { x[i] = hx[i] + dx[i]; y[i] = hy[i] + dy[i]; }
-      if (this.pulled) {
-        const p = this.pulled, m = Math.max(1, last - cut), ax = x[cut], ay = y[cut], tx = (x[cut] - x[cut - 6]) / 6, ty = (y[cut] - y[cut - 6]) / 6, lead = Math.min(m, 90);
-        for (let j = 1; j <= m; j++) { const f = j / m, s = Math.exp(-3.2 * j / lead) * (1 - f) * j; x[cut + j] = ax + (p.x - ax) * f + tx * s; y[cut + j] = ay + (p.y - ay) * f + ty * s; }
-      }
-      this.paint();
-      if (this.seen && (busy > 0.03 || this.idx >= 0)) requestAnimationFrame(this.frame); else { this.live = false; if (busy <= 0.03) { this.vx.fill(0); this.vy.fill(0); } }
+      const busy = (this.writer || this).paint(dt);
+      this.live = !!busy && (this.seen || !!this.grip);
+      if (this.live) requestAnimationFrame(this.frame);
     }
   }
+  const F = 16, BEND = [[2, 13], [4, 14], [6, 15]]; // numbers kept per bead; how close beads this far apart may come, and where that is kept
+
+  // One hand for every rope on the page. The rope leans toward the mouse, and can be picked up anywhere.
+  const cords = [], hand = { x: 0, y: 0, on: false, cord: null };
+  const usable = (c) => c.seen && !c.dead && !!c.host.closest('dialog') === document.documentElement.classList.contains('is-writing');
+  function find(e, room) {
+    const block = e.target.closest?.('a,button,textarea,label'); let best = null, gap = Infinity;
+    if (!still.matches) for (const c of cords) if (usable(c) && !(block && !block.contains(c.host))) {
+      const r = c.host.getBoundingClientRect(), i = c.near(e.clientX - r.left, e.clientY - r.top, c.radius + room);
+      if (i >= 0 && c.gap < gap) { gap = c.gap; best = { c, i }; }
+    }
+    return best;
+  }
+  const mark = (name, on) => { if (hand[name] !== on) { hand[name] = on; document.documentElement.classList.toggle(name, on); } };
+  function follow() {
+    if (hand.on && !still.matches) for (const c of cords) if (usable(c)) { const r = c.host.getBoundingClientRect(); if (c.live || c.near(hand.x - r.left, hand.y - r.top, 240) >= 0) c.wake(); }
+  }
+  function moveTo(e) {
+    const { cord, press } = hand;
+    if (cord && e.pointerId === hand.id) {
+      const far = Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY);
+      if (!hand.moved && far > (e.pointerType === 'mouse' ? 4 : 8)) { hand.moved = true; cord.stretch(true); if (!cord.grip) cord.hold(hand.i, hand.px, hand.py); }
+      if (cord.grip) { const r = cord.host.getBoundingClientRect(); cord.grip.x = e.clientX - r.left; cord.grip.y = e.clientY - r.top; cord.wake(); }
+    }
+    if (e.pointerType !== 'mouse') return;
+    hand.x = e.clientX; hand.y = e.clientY; hand.on = true;
+    if (!cord) { mark('can-grab', !e.buttons && !!find(e, 10)); follow(); }
+  }
+  function letGo(e) {
+    const { cord } = hand; if (!cord || e.pointerId !== hand.id) return;
+    hand.cord = null; mark('grabbing', false);
+    if (cord.grip) cord.drop();
+    if (!hand.moved && e.type === 'pointerup') { cord.pluck(hand.i, 420); if (cord.opt.tap) cord.opt.tap(); }
+    follow();
+  }
+  addEventListener('pointermove', moveTo);
+  addEventListener('pointerdown', (e) => {
+    hand.moved = false; if (hand.cord || e.button || !e.isPrimary) return;
+    const mouse = e.pointerType === 'mouse', hit = find(e, mouse ? 12 : 20); if (!hit) return;
+    const r = hit.c.host.getBoundingClientRect();
+    Object.assign(hand, { cord: hit.c, i: hit.i, id: e.pointerId, press: e, px: e.clientX - r.left, py: e.clientY - r.top });
+    if (mouse) { e.preventDefault(); mark('grabbing', true); hit.c.hold(hit.i, hand.px, hand.py); } // a finger may still turn out to be scrolling
+  });
+  addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
+  addEventListener('mousedown', (e) => { if (hand.cord) e.preventDefault(); });
+  addEventListener('dragstart', (e) => { if (hand.cord) e.preventDefault(); });
+  addEventListener('click', (e) => { if (hand.moved && e.detail) { hand.moved = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true); // a drag is not a click
+  addEventListener('scroll', follow, { passive: true });
+  document.addEventListener('mouseleave', () => { follow(); hand.on = false; });
 
   // The pull cord that hangs from the top of the window on wide screens
   class Pull {
@@ -334,7 +451,7 @@
   // The page calls these from small inline scripts while it is still being parsed, so the first paint is already the settled one.
   const build = (host, shape, opt) => { if (host.cord) return host.cord; try { return host.cord = new Cord(host, shape, opt); } catch { document.documentElement.classList.remove('cords'); return null; } };
   function figure(fig) {
-    const path = fig.querySelector('.fig-line');
+    const path = [...fig.querySelectorAll('.fig-line')].pop();
     return build(fig, (h) => {
       let [X, Y] = trace(path, h); const w = h.clientWidth, keep = X.map((x) => x > -50 && x < w + 50), a = Math.max(0, keep.indexOf(true) - 1), b = keep.lastIndexOf(true) + 2;
       X = X.slice(a, b); Y = Y.slice(a, b); if (X[0] > -40) { X.unshift(-50); Y.unshift(Y[0]); } if (X[X.length - 1] < w + 40) { X.push(w + 50); Y.push(Y[Y.length - 1]); }

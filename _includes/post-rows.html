@@ -4,7 +4,7 @@
     <time datetime="{{ post.date | date_to_xmlschema }}">{{ post.date | date: '%b %Y' }}</time>
     <span class="posts-title">{{ post.title }}</span>
     {% if include.desc %}<span class="posts-desc">{{ post.description | strip_html | escape }}</span>{% endif %}
-    {% include figure.html fig=w.line class="fig-row" run=true %}
+    {% include figure.html fig=w.line class="fig-row" run=true live=true %}
   </a></li>
   {% endfor %}
 </ol>

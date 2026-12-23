@@ -150,7 +150,7 @@
   let active = null, target = null, preview, layout, room;
   const lead = 560;
   let pen = -lead, retreat = 0, stop = 0;
-  let wave = 1, flourish = 1, px = 0, py = 0, strength = 0, drift = 0, bending = false;
+  let wave = 1, flourish = 1;
 
   function size() {
     const r = hero.getBoundingClientRect(), a = area.getBoundingClientRect();
@@ -208,7 +208,7 @@
       active = target;
       pen = active ? active.length : -lead;
       wave = flourish = 1;
-      strength = retreat = 0;
+      retreat = 0;
       layout = null;
     }
     if (retreat && pen > stop) {
@@ -227,8 +227,7 @@
     }
     wave = Math.min(1, wave + dt * 1.25);
     flourish = Math.min(1, flourish + dt * 1.05);
-    strength = Math.max(0, strength - dt * 2.1);
-    let moving = wave < 1 || flourish < 1 || strength > 0 || active !== target;
+    let moving = wave < 1 || flourish < 1 || active !== target;
     if (active) {
       const goal = fit(active);
       if (!layout) layout = goal;
@@ -257,7 +256,7 @@
     cord.painter.draw(X, Y, X.length, radius * Math.min(1, scale * 2), 0, null, true);
   }
 
-  function write(X, Y) {
+  function write(X, Y, dt) {
     const n = cord.n, r = cord.radius;
     // Bound the interpolated pose too: a new descender can arrive before the baseline settles.
     const top = height(active.top), low = height(active.low);
@@ -295,45 +294,28 @@
       Y.push(base - u * (height(b) + kick * 42 + loose * (59 - b)));
       K[X.length - 1] = weight / r;
     }
-    cord.painter.draw(X, Y, X.length, r, r * 3.4, K);
-    for (const m of active.marks) {
-      if (m.at < pen) drawMark(m, u, width, left, base, weight * 0.9, smooth(clamp((pen - m.at) / 96)));
+    const from = X.length, busy = cord.flex(X, Y, dt);
+    cord.painter.draw(X, Y, from, r, r * 3.4, K, false, cord.len);
+    for (const m of active.marks) if (m.at < pen) {
+      const [ox, oy] = cord.shift(n + limit + active.distance.findIndex(d => d >= m.at)); // a dot or a bar goes where its letter goes
+      drawMark(m, u, width, left + ox, base + oy, weight * 0.9, smooth(clamp((pen - m.at) / 96)));
     }
+    return busy;
   }
 
   function paint(dt) {
     const moving = animate(dt);
-    const { hx, hy, n, radius: r, w, dx, dy, vx, vy } = cord;
+    const { hx, hy, n, radius: r, w } = cord;
     const X = room.x.slice(), Y = room.y.slice();
-    const reach = Math.max(100, Math.min(320, w * 0.18));
-    const amp = smooth(strength) * r;
-    const spring = 900 * dt, damping = Math.exp(-dt * 26);
-    const flex = bending || amp > 0;
-    bending = false;
     const from = n - (w * 0.87 + hy[n - 1] - room.top) / Line.step;
     const crest = from + (n - from) * wave;
     const tension = Math.sin(wave * Math.PI) * r;
-    const first = flex ? 1 : wave < 1 ? Math.max(1, Math.ceil(from)) : n;
-    for (let i = first; i < n; i++) {
+    if (wave < 1) for (let i = Math.max(1, Math.ceil(from)); i < n; i++) {
       const under = smooth(clamp((hy[i] - room.bottom + 60) / 60));
-      if (flex) {
-        const a = (px - hx[i]) / reach, b = (py - hy[i]) / reach;
-        const pull = amp * Math.max(0, 1 - a * a - b * b) ** 2 * (1 - under);
-        vx[i] = (vx[i] + spring * (pull * (2.6 * a + drift) - dx[i])) * damping;
-        vy[i] = (vy[i] + spring * (pull * (1.8 * b - 3.5) - dy[i])) * damping;
-        dx[i] += vx[i] * dt;
-        dy[i] += vy[i] * dt;
-        if (still.matches || Math.abs(dx[i]) + Math.abs(dy[i]) + dt * (Math.abs(vx[i]) + Math.abs(vy[i])) < 0.04) {
-          dx[i] = dy[i] = vx[i] = vy[i] = 0;
-        } else bending = true;
-        X[i] += dx[i]; Y[i] += dy[i];
-      }
-      if (wave < 1 && i > from) {
-        const t = (crest - i) * Line.step / (w * 0.09);
-        const push = tension * Math.exp(-t * t * 0.72) * Math.cos(2.8 * t);
-        X[i] -= push * (1.7 - 1.5 * under);
-        Y[i] += push * (0.4 + 0.27 * under);
-      }
+      const t = (crest - i) * Line.step / (w * 0.09);
+      const push = tension * Math.exp(-t * t * 0.72) * Math.cos(2.8 * t);
+      X[i] -= push * (1.7 - 1.5 * under);
+      Y[i] += push * (0.4 + 0.27 * under);
     }
     if (!active && wave < 1) {
       const t = clamp((wave - 0.55) / 0.45);
@@ -344,9 +326,10 @@
         Y[i] -= f * f * toss * r * 1.6;
       }
     }
-    if (active) write(X, Y);
-    else cord.painter.draw(X, Y, n, r, r * 3.4);
-    return moving || bending;
+    if (active) return write(X, Y, dt) || moving;
+    const busy = cord.flex(X, Y, dt);
+    cord.painter.draw(X, Y, n, r, r * 3.4, null, false, cord.len);
+    return busy || moving;
   }
 
   cord.writer = {
@@ -357,24 +340,11 @@
   size();
   update();
   still.addEventListener('change', () => cord.wake());
-  let last = -Infinity;
-  function pluck(e) {
-    if (still.matches || !cord.seen) return;
-    const rect = hero.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    drift = strength ? drift * 0.7 + Math.tanh((x - px) / 22) * 0.6 : 0;
-    px = x; py = e.clientY - rect.top;
-    strength = 1;
-    if (e.timeStamp - last > 1400) { wave = 0; last = e.timeStamp; }
-    cord.wake();
-  }
-  hero.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pluck(e); });
-  hero.addEventListener('pointerdown', pluck);
   hero.addEventListener('click', e => {
     if (e.target.closest('p,a,button,textarea,label')) return;
     const rect = hero.getBoundingClientRect();
-    const i = cord.near(e.clientX - rect.left, e.clientY - rect.top, cord.radius + 15);
-    if (i >= 0) area.focus();
+    const y = e.clientY - rect.top; // the line under the field; higher up a tap only plucks the rope
+    if (y > room.bottom && cord.near(e.clientX - rect.left, y, cord.radius + 15) >= 0) area.focus();
   });
   area.addEventListener('focus', () => { if (!still.matches) { wave = 0; cord.wake(); } });
   form.addEventListener('click', e => {
