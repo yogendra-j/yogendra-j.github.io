@@ -30,6 +30,7 @@ LLM layer
 
 Browser agents
 : LLM-driven browser automation with reusable skills, and generated code running in an isolated worker.
+
 Code health
 : A ports-and-adapters module layout with in-memory test doubles and HTTP-level end-to-end tests. We changed the structure while features kept shipping.
 
