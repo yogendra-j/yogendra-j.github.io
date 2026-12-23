@@ -10,6 +10,7 @@ layout: default
   <p class="nojs"><a href="mailto:{{ site.social.email }}">Write to me: {{ site.social.email }}</a></p>
 </section>
 <script>window.Line && Line.hero(document.querySelector('[data-hero]'))</script>
+<script defer fetchpriority="low" src="{{ '/assets/js/signature.js' | relative_url }}{{ site.time | date: '?v=%s' }}"></script>
 
 <section aria-labelledby="h-work">
   <h2 id="h-work" class="sect">Things I’ve built</h2>

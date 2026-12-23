@@ -27,12 +27,13 @@
     const ctx = document.createElement('canvas').getContext('2d');
     const show = () => {
       L.fill(form, draft);
+      cords.get(form)?.writer?.read();
       $('[data-send=mail]', form).href = 'mailto:' + mail + '?subject=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(whole().replace(/\n/g, '\r\n'));
       $('[data-send=gmail]', form).href = 'https://mail.google.com/mail/?view=cm&fs=1&to=' + mail + '&su=' + encodeURIComponent(subject()) + '&body=' + encodeURIComponent(whole());
     };
     area.addEventListener('input', () => {
       set(area.value); help.textContent = HELP;
-      const cord = cords.get(form); if (!cord) return;
+      const cord = cords.get(form); if (!cord || cord.opt.signature) return;
       ctx.font = getComputedStyle(area).font; // the ripple starts under the caret
       const before = area.value.slice(0, area.selectionStart).split('\n').pop(), w = area.clientWidth, first = area.value.indexOf('\n') < 0 ? parseFloat(getComputedStyle(area).textIndent) : 0;
       const x = (first + ctx.measureText(before).width) % w; cord.pulse(cord.n - 1 - x / L.step, 11);
@@ -94,7 +95,7 @@
   const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 600 }) : (f) => setTimeout(f, 50);
   {
     const hero = $('[data-hero]');
-    if (hero && hero.cord) { const area = $('textarea', hero); hero.cord.opt.tap = () => focusEnd(area); cords.set($('form', hero), hero.cord); }
+    if (hero?.cord) cords.set($('form', hero), hero.cord);
     // figures further down keep their SVG line until the cord is drawn over it, one at a time and well before they scroll in
     const io = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return; io.unobserve(e.target);

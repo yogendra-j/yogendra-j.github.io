@@ -20,24 +20,24 @@
   const MAROON = { base: [0.36, 0.055, 0.1], fleck: [0.93, 0.6, 0.35], tip: [0.13, 0.02, 0.04], shade: [0.45, 0.19, 0.0, 0.42] };
 
   const VERT = `#version 300 es
-  in vec2 p; in vec2 n; in float u; in float v;
+  in vec2 p; in vec2 n; in float u; in float v; in float k; in float w; // k: thickness, w: distance along the weave
   uniform vec2 size; uniform float radius, total, spread, back; uniform vec2 shift;
-  out vec2 vn; out float vu, vv;
+  out vec2 vn; out float vu, vv, vw;
   void main() {
-    vec2 q = (p + n * v * radius * spread + shift) / size * 2.0 - 1.0;
-    vn = n; vu = u; vv = v;
+    vec2 q = (p + n * v * radius * k * spread + shift * k) / size * 2.0 - 1.0;
+    vn = n; vu = u; vv = v; vw = w;
     gl_Position = vec4(q.x, -q.y, 0.96 - 1.92 * clamp((u - back) / total, 0.0, 1.0), 1.0);
   }`;
   const FRAG = `#version 300 es
   precision highp float;
-  in vec2 vn; in float vu, vv;
-  uniform float radius, total, tipLen; uniform int shadow; uniform vec3 base, fleck, tip; uniform vec4 shade;
+  in vec2 vn; in float vu, vv, vw;
+  uniform float radius, total, tipLen, cap; uniform int piece; uniform int shadow; uniform vec3 base, fleck, tip; uniform vec4 shade;
   out vec4 o;
   float hash(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
   void main() {
     if (shadow == 1) { float f = 1.0 - vv * vv; float a = shade.a * f * f * smoothstep(0.0, radius, total - vu); o = vec4(shade.rgb * a, a); return; }
-    float end = total - vu;
-    if (tipLen > 0.0 && end < radius) { float e = 1.0 - end / radius; if (vv * vv + e * e > 1.0) discard; }
+    float end = piece == 1 ? min(vu, total - vu) : total - vu; // a loose piece is round at both ends
+    if (cap > 0.0 && end < cap) { float e = 1.0 - end / cap; if (vv * vv + e * e > 1.0) discard; }
     float v = clamp(vv, -0.999, 0.999), z = sqrt(1.0 - v * v);
     vec3 nrm = normalize(vec3(vn * v, z));
     float lit = max(dot(nrm, normalize(vec3(-0.45, -0.75, 0.75))), 0.0);
@@ -46,7 +46,7 @@
       float ring = smoothstep(1.2, 0.0, abs(end - tipLen + 3.5)) * 0.35;
       c = tip * (0.32 + 0.8 * lit - ring) + pow(lit, 24.0) * 0.18;
     } else {
-      float th = asin(v) / 3.14159, w = vu / (radius * 1.5);
+      float th = asin(v) / 3.14159, w = vw / 1.5;
       vec2 q = vec2(th * 3.0 + w, th * 3.0 - w), f = abs(fract(q) - 0.5), cell = floor(q);
       float bump = smoothstep(0.5, 0.16, max(f.x, f.y));
       float tracer = step(mod(cell.x, 7.0), 0.5);
@@ -68,32 +68,35 @@
       }
       gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) || 'no program');
       gl.useProgram(pr);
-      this.u = {}; for (const k of ['size', 'radius', 'total', 'spread', 'back', 'shift', 'tipLen', 'shadow', 'base', 'fleck', 'tip', 'shade']) this.u[k] = gl.getUniformLocation(pr, k);
+      this.u = {}; for (const k of ['size', 'radius', 'total', 'spread', 'back', 'shift', 'tipLen', 'cap', 'piece', 'shadow', 'base', 'fleck', 'tip', 'shade']) this.u[k] = gl.getUniformLocation(pr, k);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      [['p', 2, 0], ['n', 2, 8], ['u', 1, 16], ['v', 1, 20]].forEach(([k, n, off]) => { const l = gl.getAttribLocation(pr, k); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 24, off); });
+      [['p', 2, 0], ['n', 2, 8], ['u', 1, 16], ['v', 1, 20], ['k', 1, 24], ['w', 1, 28]].forEach(([k, n, off]) => { const l = gl.getAttribLocation(pr, k); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 32, off); });
       gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
       gl.uniform3fv(this.u.base, tone.base); gl.uniform3fv(this.u.fleck, tone.fleck); gl.uniform3fv(this.u.tip, tone.tip); gl.uniform4fv(this.u.shade, tone.shade);
     }
-    size(w, h) {
-      const r = Math.min(devicePixelRatio || 1, 2);
+    size(w, h, scale = 2) {
+      const r = Math.min(devicePixelRatio || 1, scale);
       this.w = w; this.h = h; this.canvas.width = Math.round(w * r); this.canvas.height = Math.round(h * r);
       this.gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     }
-    draw(x, y, n, radius, tipLen) {
-      const gl = this.gl; gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    draw(x, y, n, radius, tipLen, thick = null, piece = false) {
+      const gl = this.gl; gl.depthMask(true); if (!piece) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
       if (n < 3) return;
-      if (!this.buf || this.buf.length < n * 12) this.buf = new Float32Array(n * 12 + 1200);
-      const b = this.buf; let u = 0, nx = 0, ny = 1;
+      if (!this.buf || this.buf.length < n * 16) this.buf = new Float32Array(n * 16 + 1600);
+      const b = this.buf; let u = 0, w = 0, nx = 0, ny = 1, t = 1;
       for (let i = 0, k = 0; i < n; i++) {
         const a = i ? i - 1 : 0, c = i < n - 1 ? i + 1 : i, tx = x[c] - x[a], ty = y[c] - y[a], l = Math.hypot(tx, ty);
         if (l > 1e-4) { nx = -ty / l; ny = tx / l; }
-        if (i) u += Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]);
-        for (let s = -1; s < 2; s += 2) { b[k++] = x[i]; b[k++] = y[i]; b[k++] = nx; b[k++] = ny; b[k++] = u; b[k++] = s; }
+        if (thick) t = thick[i];
+        if (i) { const s = Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]); u += s; w += s / (radius * t); }
+        for (let s = -1; s < 2; s += 2) { b[k++] = x[i]; b[k++] = y[i]; b[k++] = nx; b[k++] = ny; b[k++] = u; b[k++] = s; b[k++] = t; b[k++] = w; }
       }
-      gl.bufferData(gl.ARRAY_BUFFER, b.subarray(0, n * 12), gl.DYNAMIC_DRAW);
+      gl.bufferData(gl.ARRAY_BUFFER, b.subarray(0, n * 16), gl.DYNAMIC_DRAW);
       const U = this.u;
-      gl.uniform2f(U.size, this.w, this.h); gl.uniform1f(U.radius, radius); gl.uniform1f(U.total, u); gl.uniform1f(U.tipLen, tipLen);
-      gl.depthMask(true); gl.uniform1i(U.shadow, 0); gl.uniform1f(U.spread, 1); gl.uniform1f(U.back, 0); gl.uniform2f(U.shift, 0, 0);
+      gl.depthRange(0, piece ? 0.015 : 1);
+      gl.uniform1i(U.piece, piece ? 1 : 0); gl.uniform1f(U.cap, piece ? radius : tipLen * t / 3.4);
+      gl.uniform2f(U.size, this.w, this.h); gl.uniform1f(U.radius, radius); gl.uniform1f(U.total, u); gl.uniform1f(U.tipLen, tipLen * t);
+      gl.uniform1i(U.shadow, 0); gl.uniform1f(U.spread, 1); gl.uniform1f(U.back, 0); gl.uniform2f(U.shift, 0, 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, n * 2);
       // the shadow sits just under the cord that casts it, so it lands on the ground and on earlier passes only
       gl.depthMask(false); gl.uniform1i(U.shadow, 1); gl.uniform1f(U.spread, 1.9); gl.uniform1f(U.back, radius * 7); gl.uniform2f(U.shift, radius * 0.3, radius * 0.75);
@@ -134,25 +137,48 @@
       c.addEventListener('webglcontextlost', () => { document.documentElement.classList.remove('cords'); host.classList.remove('has-cord'); c.remove(); this.dead = true; });
       this.frame = this.frame.bind(this);
       this.measure();
-      new ResizeObserver(() => this.measure()).observe(host);
-      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen && !this.met) { this.met = true; setTimeout(() => this.stir(), 350); } this.wake(); }, { rootMargin: '-8% 0px' }).observe(host);
-      this.pointer();
+      const resize = new ResizeObserver(() => this.measure());
+      resize.observe(host);
+      if (opt.signature) resize.observe(opt.signature.form);
+      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen && !opt.signature && !this.met) { this.met = true; setTimeout(() => this.stir(), 350); } this.wake(); }, { rootMargin: '-8% 0px' }).observe(host);
+      if (!opt.signature) this.pointer();
     }
     measure() {
       if (this.dead) return;
       const w = this.host.clientWidth, h = this.host.clientHeight; if (!w || !h) return;
+      if (!this.opt.tip && this.w === w && this.h === h) return;
+      if (this.opt.signature) {
+        const y = this.opt.signature.getBoundingClientRect().bottom - this.host.getBoundingClientRect().top;
+        if (this.w === w && this.h === h && this.bottom === y) return;
+        this.bottom = y;
+      }
       const [px, py, radius] = this.shape(this.host), [X, Y] = even(px, py), n = X.length;
       const grow = (old) => { const a = new Float32Array(n); if (old) a.set(old.subarray(0, Math.min(n, old.length))); return a; };
       const ox = this.hx, oy = this.hy, on = this.n;
       this.dx = grow(this.dx); this.dy = grow(this.dy); this.vx = grow(this.vx); this.vy = grow(this.vy);
       this.hx = Float32Array.from(X); this.hy = Float32Array.from(Y); this.x = new Float32Array(n); this.y = new Float32Array(n);
       // same width, new height: the field grew a line, so let the cord travel there
-      if (on && !still.matches && this.w === w) for (let i = 0; i < Math.min(n, on); i++) { const ex = ox[i] - X[i], ey = oy[i] - Y[i]; if (Math.hypot(ex, ey) < 90) { this.dx[i] += ex; this.dy[i] += ey; this.follow = 420; } }
+      if (on && !this.opt.signature && !still.matches && this.w === w) for (let i = 0; i < Math.min(n, on); i++) { const ex = ox[i] - X[i], ey = oy[i] - Y[i]; if (Math.hypot(ex, ey) < 90) { this.dx[i] += ex; this.dy[i] += ey; this.follow = 420; } }
       this.n = n; this.radius = radius; this.cut = n - 1; this.idx = -1; this.pulled = null;
-      if (this.w !== w || this.h !== h) { this.w = w; this.h = h; this.painter.size(w, h); }
+      const height = this.opt.signature ? Math.ceil(Y[n - 1] + 3 * radius) : h;
+      if (this.w !== w || this.painter.h !== height) {
+        if (this.opt.signature) this.canvas.style.height = height + 'px';
+        this.painter.size(w, height, this.opt.signature ? Math.min(1.75, Math.sqrt(3200000 / (w * height))) : 2);
+      }
+      this.w = w; this.h = h;
       // paint in this same turn: sizing cleared the canvas, and the SVG line may only go once the cord is there
       for (let i = 0; i < n; i++) { this.x[i] = X[i] + this.dx[i]; this.y[i] = Y[i] + this.dy[i]; }
-      this.paint(); this.host.classList.add('has-cord'); this.wake();
+      if (this.writer) this.writer.resize();
+      else {
+        this.paint();
+        if (!on) {
+          // A flush alone can leave the first draw queued until the compositor reads the canvas.
+          const gl = this.painter.gl;
+          gl.deleteSync(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0));
+          gl.flush();
+        }
+      }
+      this.host.classList.add('has-cord'); this.wake();
     }
     paint() { this.painter.draw(this.x, this.y, this.n, this.radius, this.opt.tip ? this.radius * 3.4 : 0); }
     // a small ripple when the cord is first seen
@@ -223,6 +249,11 @@
     frame(t) {
       if (this.dead) return;
       const dt = Math.min(0.034, this.last ? (t - this.last) / 1000 : 0.016); this.last = t;
+      if (this.opt.signature) {
+        this.live = this.seen && !!this.writer?.paint(dt);
+        if (this.live) requestAnimationFrame(this.frame);
+        return;
+      }
       const { hx, hy, dx, dy, x, y, n } = this; let busy = 0;
       if (!still.matches) for (let s = Math.max(1, Math.round(dt * 780)); s--;) busy = this.step(); else { dx.fill(0); dy.fill(0); }
       const last = n - 1;
@@ -312,19 +343,27 @@
   }
   function hero(el) {
     const path = el.querySelector('.hero-name .fig-line'), area = el.querySelector('textarea');
-    const cord = build(el, (h) => {
+    build(el, (h) => {
       const [X, Y] = trace(path, h); // run in from the edge of the window
       if (X[0] > -20) { X.unshift(-30); Y.unshift(Y[0] + 4); }
       tail(X, Y, h, area, innerWidth > 1000 ? 0.955 : 0.965);
       return [X, Y, Math.max(4, Math.min(11.5, h.clientWidth * 0.0072))];
-    }, { tip: true, gain: 7 });
-    if (cord) new ResizeObserver(() => cord.measure()).observe(area.form); // the field also moves when the buttons under it appear
+    }, { tip: true, signature: area });
   }
   // put a draft into a composer: its text, the size of the type, which buttons show, the height
   function fill(form, draft) {
     const area = form.querySelector('textarea');
+    const writing = !!draft.trim();
+    if (form.id === 'hero') {
+      // Freeze the auto margin before wrapped text and the send buttons consume it.
+      if (!writing || form.pinnedWidth !== innerWidth) form.style.marginTop = '';
+      if (writing && !form.style.marginTop) {
+        form.style.marginTop = getComputedStyle(form).marginTop;
+        form.pinnedWidth = innerWidth;
+      }
+    }
     if (area.value !== draft) area.value = draft;
-    form.classList.toggle('has-text', !!draft.trim()); form.dataset.len = draft.length > 260 ? 'long' : draft.length > 90 ? 'mid' : '';
+    form.classList.toggle('has-text', writing); form.dataset.len = draft.length > 260 ? 'long' : draft.length > 90 ? 'mid' : '';
     if (form.closest('dialog:not([open])')) return; // measuring a closed sheet would lay out the whole page early for nothing
     area.style.height = ''; if (area.scrollHeight > area.clientHeight + 2) area.style.height = area.scrollHeight + 'px';
   }
@@ -332,5 +371,5 @@
   const saved = () => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } };
   function composer(form) { if (phone) form.querySelector('textarea').placeholder = 'type here'; fill(form, saved()); }
 
-  window.Line = { step: DS, Cord, Pull, tail, figure, hero, composer, fill, saved, KEY, still, MARIGOLD, MAROON };
+  window.Line = { step: DS, bez, Cord, Pull, tail, figure, hero, composer, fill, saved, KEY, still, MAROON };
 })();
