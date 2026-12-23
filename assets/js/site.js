@@ -33,7 +33,7 @@
     };
     area.addEventListener('input', () => {
       set(area.value); help.textContent = HELP;
-      const cord = cords.get(form); if (!cord || cord.opt.signature) return;
+      const cord = cords.get(form); if (!cord || cord.opt.signature || L.still.matches) return;
       ctx.font = getComputedStyle(area).font; // the ripple starts under the caret
       const before = area.value.slice(0, area.selectionStart).split('\n').pop(), w = area.clientWidth, first = area.value.indexOf('\n') < 0 ? parseFloat(getComputedStyle(area).textIndent) : 0;
       const x = (first + ctx.measureText(before).width) % w; cord.pluck(cord.n - 1 - x / L.step, 300);

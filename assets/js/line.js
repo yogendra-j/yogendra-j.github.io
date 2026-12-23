@@ -14,7 +14,7 @@
   } catch { /* the stylesheet version follows a moment later */ }
 
   const dist = (x, y) => Math.sqrt(x * x + y * y); // Math.hypot is several times slower, and this runs for every bead
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const still = matchMedia('(prefers-reduced-motion: reduce)'); // then nothing moves on its own, but the rope still answers the visitor's hand
   const phone = innerWidth < 760; // read once, up here: asking later makes the browser lay out the whole page first
   const DS = phone ? 1.7 : 4; // css px between samples
   const MARIGOLD = { base: [0.965, 0.627, 0.098], fleck: [0.62, 0.13, 0.11], tip: [0.96, 0.9, 0.83], shade: [0.07, 0.0, 0.015, 0.62] };
@@ -150,7 +150,7 @@
       resize.observe(host);
       if (opt.signature) resize.observe(opt.signature.form);
       new IntersectionObserver(([e]) => { if (e.isIntersecting) this.borrow(); }, { rootMargin: '50% 0px' }).observe(host);
-      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) this.borrow(); if (this.seen && !opt.signature && !this.met) { this.met = true; setTimeout(() => this.pluck(this.n * 0.12, 150), 350); } this.wake(); }, { rootMargin: '-8% 0px' }).observe(host);
+      new IntersectionObserver(([e]) => { this.seen = e.isIntersecting; if (this.seen) this.borrow(); if (this.seen && !opt.signature && !this.met && !still.matches) { this.met = true; setTimeout(() => this.pluck(this.n * 0.12, 150), 350); } this.wake(); }, { rootMargin: '-8% 0px' }).observe(host);
       cords.push(this);
     }
     take(painter) {
@@ -186,7 +186,7 @@
       }
       const [px, py, radius] = this.shape(this.host), [X, Y] = even(px, py), n = X.length;
       this.hx = Float32Array.from(X); this.hy = Float32Array.from(Y);
-      if (this.w !== w) { this.rest(); this.grip = null; } else this.carry = 90; // same width, new height: the field grew a line, so let the cord travel there
+      if (this.w !== w) { this.rest(); this.grip = null; } else this.carry = still.matches ? 0 : 90; // same width, new height: the field grew a line, so let the cord travel there
       this.n = n; this.radius = radius; this.w = w; this.h = h;
       this.tall = this.opt.signature ? Math.ceil(Y[n - 1] + 3 * radius) : h;
       this.tied = [this.hx, this.hy]; if (this.loose) { this.anchor = n >> 1; this.slip(); }
@@ -222,7 +222,7 @@
     node(i) { let j = 1; while (j < this.m - 2 && this.d[j * F] < i) j++; return j; }
     // flick the rope at a sample; the flick runs off along it both ways
     pluck(i, speed) {
-      if (still.matches || !this.m) return;
+      if (!this.m) return;
       const c = this.node(i), { d } = this, a = (c - 1) * F, b = (c + 1) * F, tx = d[b + 1] - d[a + 1], ty = d[b + 2] - d[a + 2], l = dist(tx, ty) || 1;
       for (let j = Math.max(1, c - 12); j < Math.min(this.m - 1, c + 13); j++) { const f = speed * bell(j - c, 4), k = j * F; d[k + 5] += ty / l * f; d[k + 6] -= tx / l * f; }
       this.wake();
@@ -269,7 +269,6 @@
       const end = this.opt.tip ? m : m - 1; // only a loose tip is free, other ends are tied outside the window
       for (const j of end < m ? [0, m - 1] : [0]) d.fill(0, j * F + 3, j * F + 7);
       this.m = m; this.carry = 0; this.x = X; this.y = Y;
-      if (still.matches) { this.rest(); return false; }
       if (!dt) { this.place(X, Y, 1); return false; }
 
       let leaning = false, pull = 0, gx = 0, gy = 0;
@@ -387,7 +386,7 @@
   const usable = (c) => c.seen && c.painter && !!c.host.closest('dialog') === document.documentElement.classList.contains('is-writing');
   function find(e, room) {
     const block = e.target.closest?.('a,button,textarea,label'); let best = null, gap = Infinity;
-    if (!still.matches) for (const c of cords) if (usable(c) && !(block && !block.contains(c.host))) {
+    for (const c of cords) if (usable(c) && !(block && !block.contains(c.host))) {
       const r = c.host.getBoundingClientRect(), i = c.near(e.clientX - r.left, e.clientY - r.top, c.radius + room);
       if (i >= 0 && c.gap < gap) { gap = c.gap; best = { c, i }; }
     }
@@ -400,7 +399,7 @@
     if (name) el.style.cursor = name; hand.over = el; hand.look = name;
   }
   function follow() {
-    if (hand.on && !still.matches) for (const c of cords) if (usable(c)) { const r = c.host.getBoundingClientRect(); if (c.live || c.near(hand.x - r.left, hand.y - r.top, 240) >= 0) c.wake(); }
+    if (hand.on) for (const c of cords) if (usable(c)) { const r = c.host.getBoundingClientRect(); if (c.live || c.near(hand.x - r.left, hand.y - r.top, 240) >= 0) c.wake(); }
   }
   function moveTo(e) {
     const { cord, press } = hand;
@@ -437,8 +436,8 @@
   addEventListener('click', (e) => { if (hand.moved && e.detail) { hand.moved = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true); // a drag is not a click
   addEventListener('scroll', (e) => {
     const gap = e.timeStamp - hand.at, v = clamp((scrollY - hand.top) / Math.max(8, gap), -4, 4);
-    hand.speed = !hand.touch || gap > 200 ? 0 : hand.speed + (v - hand.speed) * 0.3; hand.at = e.timeStamp; hand.top = scrollY;
-    if (hand.speed && !still.matches) for (const c of cords) if (usable(c)) c.wake();
+    hand.speed = still.matches || !hand.touch || gap > 200 ? 0 : hand.speed + (v - hand.speed) * 0.3; hand.at = e.timeStamp; hand.top = scrollY;
+    if (hand.speed) for (const c of cords) if (usable(c)) c.wake();
     follow();
   }, { passive: true });
   document.addEventListener('mouseleave', () => { follow(); hand.on = false; });
