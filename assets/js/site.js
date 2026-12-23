@@ -54,7 +54,8 @@
   function set(v) { draft = v; store(v); forms.forEach((f) => f.show()); }
   function focusEnd(a) { a.focus(); a.setSelectionRange(a.value.length, a.value.length); }
   forms.forEach((f) => f.show());
-  addEventListener('resize', () => forms.forEach((f) => f.show()));
+  let width = innerWidth; // a phone also calls it a resize when its address bar slides away mid scroll
+  addEventListener('resize', () => { if (innerWidth === width) return; width = innerWidth; forms.forEach((f) => f.show()); });
   addEventListener('storage', (e) => { if (e.key === L.KEY) { draft = e.newValue || ''; forms.forEach((f) => f.show()); } });
 
   // ---------- the writing sheet
@@ -122,9 +123,9 @@
   if (prose) {
     const heads = $$('h2[id]', prose);
     if (toc) {
-      const links = $$('a', toc); let tick = false;
+      const links = $$('a', toc), shown = matchMedia('(min-width: 1241px)'); let tick = false;
       const mark = () => { tick = false; const i = heads.findLastIndex((h) => h.getBoundingClientRect().top < innerHeight * 0.3); links.forEach((a, j) => a.toggleAttribute('data-now', j === i)); const r = prose.getBoundingClientRect(); toc.style.setProperty('--read', Math.max(0, Math.min(1, (innerHeight * 0.3 - r.top) / (r.height - innerHeight * 0.5))).toFixed(4)); };
-      addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(mark); } }, { passive: true }); mark();
+      addEventListener('scroll', () => { if (!tick && shown.matches) { tick = true; requestAnimationFrame(mark); } }, { passive: true }); mark();
     }
     const scrolls = () => $$('pre, table', prose).forEach((el) => { if (el.scrollWidth > el.clientWidth + 1) el.tabIndex = 0; else el.removeAttribute('tabindex'); });
     document.fonts.ready.then(scrolls); addEventListener('resize', scrolls);

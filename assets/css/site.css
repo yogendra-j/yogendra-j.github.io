@@ -9,6 +9,7 @@ html { background: var(--ground); -webkit-text-size-adjust: 100%; scroll-padding
 body { margin: 0; color: var(--text); font: 400 1.1875rem/1.55 'Anek Latin', 'Segoe UI', sans-serif; overflow-x: clip; }
 h1, h2, h3, h4, p, ol, ul, dl, dd, figure { margin: 0; }
 ol, ul { padding: 0; list-style: none; }
+a, button { -webkit-tap-highlight-color: #f6a01938; }
 a { color: inherit; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
 a:hover { color: var(--gold); }
 button, textarea { font: inherit; color: inherit; }
@@ -50,8 +51,6 @@ main:focus { outline: none; }
 :is(.hero, .fig, .posts a, .sheet-in) { touch-action: pan-y pinch-zoom; }
 .work-row, .posts a { -webkit-user-drag: none; }
 .fig.pulled { overflow: visible; z-index: 2; }
-.can-grab, .can-grab * { cursor: grab !important; }
-.grabbing, .grabbing * { cursor: grabbing !important; user-select: none; }
 
 /* ---------- first screen */
 .hero { position: relative; min-height: 100svh; padding: clamp(84px, 11vh, 120px) var(--pad) 48px; display: flex; flex-direction: column; overflow: hidden; }
@@ -78,11 +77,13 @@ html:not(.cords) .composer-field { border-bottom: 6px solid var(--gold); padding
 .composer-under { padding-top: 44px; min-height: 132px; }
 .openers { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 .openers button { background: none; border: 0; padding: 6px 0; color: var(--soft); text-align: left; text-decoration: underline; text-decoration-color: var(--rule); text-decoration-thickness: 2px; text-underline-offset: 0.25em; }
-.openers button:hover { color: var(--text); text-decoration-color: var(--gold); }
+.openers button:active { color: var(--text); text-decoration-color: var(--gold); }
+@media (hover: hover) { .openers button:hover { color: var(--text); text-decoration-color: var(--gold); } } /* on touch a hover style stays on after the tap */
 .composer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .btn { display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 18px 6px; border: 2px solid var(--gold); background: none; color: var(--text); font-weight: 600; text-decoration: none; border-radius: 3px; }
 .btn:first-child { background: var(--gold); color: var(--ink); }
-.btn:hover { background: var(--text); border-color: var(--text); color: var(--ink); }
+.btn:active { background: var(--text); border-color: var(--text); color: var(--ink); }
+@media (hover: hover) { .btn:hover { background: var(--text); border-color: var(--text); color: var(--ink); } }
 .composer-help { margin-top: 12px; font-size: 1.0625rem; color: var(--soft); }
 .hero .composer:not(.has-text) .composer-actions, .hero .composer:not(.has-text) .composer-help, .composer.has-text .openers { display: none; }
 .composer-actions .link { padding: 8px 4px; }
@@ -279,7 +280,8 @@ html:not(.js) .code-bar .link { display: none; }
 .sheet .openers button:hover { text-decoration-color: var(--ink); }
 .sheet .btn { border-color: var(--ink); color: var(--ink); }
 .sheet .btn:first-child { background: var(--ink); color: var(--gold); }
-.sheet .btn:hover { background: #6b1220; border-color: #6b1220; color: #fff1df; }
+.sheet .btn:active { background: #6b1220; border-color: #6b1220; color: #fff1df; }
+@media (hover: hover) { .sheet .btn:hover { background: #6b1220; border-color: #6b1220; color: #fff1df; } }
 .sheet .composer:not(.has-text) .composer-actions { display: none; }
 .sheet ::selection { background: var(--ink); color: var(--gold); }
 .sheet a:hover { color: #7a1420; }
@@ -351,6 +353,12 @@ html:not(.js) .code-bar .link { display: none; }
   .sheet-in { padding-top: 84px; }
   .sheet .composer:not([data-len=mid], [data-len=long]) .composer-field { font-size: 1.875rem; }
   .sheet .openers button { font-size: 1.25rem; }
+}
+@media (pointer: coarse) { /* room for a thumb, without moving anything */
+  .top a, .code-bar .link { position: relative; }
+  .top a::after, .code-bar .link::after { content: ''; position: absolute; inset: -9px -6px; }
+  .reach a { padding-block: 12px; }
+  .reach .link, .end-small a { padding-block: 10px; margin-block: -10px; }
 }
 @media (max-width: 359px) {
   .top-name span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

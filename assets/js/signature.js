@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const hero = document.querySelector('[data-hero]'), cord = hero.cord;
-  if (!cord || cord.dead) return;
+  if (!cord) return;
 
   const { bez, still } = window.Line;
   const area = hero.querySelector('textarea'), form = area.form;
@@ -143,7 +143,7 @@
     const y = path.at(-1)[1];
     path.push([pen + 32, y + 24], [pen + 71, y + 43], [pen + 110, y + 38]);
     const line = curve(path), stops = line.stops;
-    for (const m of marks) m.at = stops[m.at];
+    for (const m of marks) { m.at = stops[m.at]; m.i = line.distance.findIndex(d => d >= m.at); }
     return { word, ...line, marks, ends: ends.map(i => stops[i]), width: pen + 160, top, low };
   }
 
@@ -297,7 +297,7 @@
     const from = X.length, busy = cord.flex(X, Y, dt);
     cord.painter.draw(X, Y, from, r, r * 3.4, K, false, cord.len);
     for (const m of active.marks) if (m.at < pen) {
-      const [ox, oy] = cord.shift(n + limit + active.distance.findIndex(d => d >= m.at)); // a dot or a bar goes where its letter goes
+      const [ox, oy] = cord.shift(n + limit + m.i); // a dot or a bar goes where its letter goes
       drawMark(m, u, width, left + ox, base + oy, weight * 0.9, smooth(clamp((pen - m.at) / 96)));
     }
     return busy;
