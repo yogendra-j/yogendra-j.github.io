@@ -19,6 +19,7 @@ layout: default
   </div>
   <p class="filed">Filed under {% for tag in page.tags %}<a href="{% assign slug = tag | slugify %}{{ '/tags/' | append: slug | append: '/' | relative_url }}">{{ tag }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}</p>
 </article>
+<script defer fetchpriority="low" src="{{ '/assets/js/passage.js' | relative_url }}{{ site.time | date: '?v=%s' }}"></script>
 {% assign shown = site.posts | where_exp: 'p', 'p.hidden != true' %}{% assign newer = nil %}{% assign older = nil %}{% assign past = false %}
 {% for p in shown %}{% if p.url == page.url %}{% assign past = true %}{% elsif past %}{% assign older = p %}{% break %}{% else %}{% assign newer = p %}{% endif %}{% endfor %}
 <nav class="onward" aria-label="More articles">

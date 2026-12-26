@@ -121,29 +121,45 @@
   }
 
   // ---------- reading
+  // The contents hang beside a cord. It comes down from the rope in the heading as you read, and its tip is where you are.
+  function readingCord(toc) {
+    const holder = document.createElement('div'), fig = $('.fig-lead'); holder.className = 'toc-cord'; let painter, up = 0, y = null, goal = 0, v = 0, live = false, last = 0;
+    const X = new Float32Array(600), Y = new Float32Array(600), R = 3.8, W = 40;
+    function fit() {
+      const h = toc.offsetHeight, f = fig.getBoundingClientRect(), by = parseFloat(getComputedStyle(fig).getPropertyValue('--by')) / 100, d = Math.ceil(toc.parentElement.getBoundingClientRect().top + parseFloat(getComputedStyle(toc.parentElement).paddingTop) - f.top - f.height * by);
+      if (!h || painter && painter.h === h + d + 30 && up === d) return !!h;
+      try { painter ??= new L.Painter('cord').dye(L.MARIGOLD); } catch { return false; }
+      if (!holder.isConnected) { holder.append(painter.canvas); toc.before(holder); toc.classList.add('has-cord'); painter.canvas.addEventListener('webglcontextlost', () => { holder.remove(); toc.classList.remove('has-cord'); painter = null; }); }
+      up = d; holder.style.height = h + 'px'; painter.canvas.style.top = -d + 'px'; painter.canvas.style.height = h + d + 30 + 'px'; painter.size(W, h + d + 30, 2, d); return true;
+    }
+    function frame(t) {
+      live = false; if (!painter) return; const dt = Math.min(0.034, last ? (t - last) / 1000 : 0.016); last = t;
+      const was = y; y += (goal - y) * (1 - Math.exp(-dt * 11)); if (Math.abs(goal - y) < 0.2) y = goal;
+      v += ((y - was) / dt - v) * (1 - Math.exp(-dt * 9)); const sway = Math.max(-3.5, Math.min(3.5, v * 0.012)), n = Math.min(600, Math.ceil(painter.h / 4)), top = y - n * 4;
+      for (let i = 0; i < n; i++) { const at = Math.max(0, Math.min(1, (top + i * 4 + up) / (y + up || 1))); X[i] = W / 2 + Math.sin(i * 0.11) * 0.7 + sway * at * at; Y[i] = top + i * 4; }
+      painter.draw(X, Y, n, R, R * 3.4);
+      if (y !== goal || Math.abs(sway) > 0.05) { live = true; requestAnimationFrame(frame); }
+    }
+    if (!document.documentElement.classList.contains('cords') || !fig) return null;
+    return (heads, links, i, read) => { // read: how far down the text the reader is
+      if (!fit()) return;
+      const line = (j) => j < 0 ? 0 : j < links.length ? links[j].offsetTop + links[j].offsetHeight / 2 - toc.scrollTop : toc.offsetHeight + 8, from = i < 0 ? 0 : heads[i].offsetTop, to = i + 1 < heads.length ? heads[i + 1].offsetTop : heads[0].parentElement.offsetHeight - innerHeight * 0.4;
+      goal = Math.max(-8, Math.min(toc.offsetHeight + 8, line(i) + (line(i + 1) - line(i)) * Math.max(0, Math.min(1, (read - from) / Math.max(1, to - from))) + 8)); if (y === null) y = goal;
+      if (!live) { live = true; last = 0; requestAnimationFrame(frame); }
+    };
+  }
   const prose = $('.prose'), toc = $('.toc');
   if (prose) {
     const heads = $$('h2[id]', prose);
     if (toc) {
-      const links = $$('a', toc), shown = matchMedia('(min-width: 1241px)'); let tick = false;
-      const mark = () => { tick = false; const i = heads.findLastIndex((h) => h.getBoundingClientRect().top < innerHeight * 0.3); links.forEach((a, j) => a.toggleAttribute('data-now', j === i)); const r = prose.getBoundingClientRect(); toc.style.setProperty('--read', Math.max(0, Math.min(1, (innerHeight * 0.3 - r.top) / (r.height - innerHeight * 0.5))).toFixed(4)); };
-      addEventListener('scroll', () => { if (!tick && shown.matches) { tick = true; requestAnimationFrame(mark); } }, { passive: true }); mark();
+      const links = $$('a', toc), shown = matchMedia('(min-width: 1241px)'), cord = readingCord(toc); let tick = false;
+      const mark = () => { tick = false; const i = heads.findLastIndex((h) => h.getBoundingClientRect().top < innerHeight * 0.3); links.forEach((a, j) => a.toggleAttribute('data-now', j === i)); const r = prose.getBoundingClientRect(); toc.style.setProperty('--read', Math.max(0, Math.min(1, (innerHeight * 0.3 - r.top) / (r.height - innerHeight * 0.5))).toFixed(4)); cord?.(heads, links, i, innerHeight * 0.3 - r.top); };
+      addEventListener('scroll', () => { if (!tick && shown.matches) { tick = true; requestAnimationFrame(mark); } }, { passive: true }); toc.addEventListener('scroll', mark, { passive: true }); shown.addEventListener('change', mark); mark();
     }
     const scrolls = () => $$('pre, table', prose).forEach((el) => { if (el.scrollWidth > el.clientWidth + 1) el.tabIndex = 0; else el.removeAttribute('tabindex'); });
     document.fonts.ready.then(scrolls); addEventListener('resize', scrolls);
-    // select a passage, ask about it
-    const ask = document.createElement('button'); ask.type = 'button'; ask.className = 'ask'; ask.textContent = 'Ask me about this'; ask.hidden = true; document.body.append(ask);
-    let quote = '';
-    const place = () => {
-      const s = getSelection(), t = s.toString().replace(/\s+/g, ' ').trim();
-      if (t.length < 8 || !s.rangeCount || !prose.contains(s.getRangeAt(0).commonAncestorContainer) || sheet.open) { ask.hidden = true; return; }
-      quote = t.length > 280 ? t.slice(0, 277).trimEnd() + '...' : t; const r = s.getRangeAt(0).getBoundingClientRect(); ask.hidden = false;
-      ask.style.left = Math.max(8, Math.min(innerWidth - ask.offsetWidth - 8, r.left + r.width / 2 - ask.offsetWidth / 2)) + 'px'; ask.style.top = Math.min(innerHeight - 110, r.bottom + 10) + 'px';
-    };
-    document.addEventListener('selectionchange', () => { clearTimeout(place.t); place.t = setTimeout(place, 180); }); addEventListener('scroll', () => { if (!ask.hidden) place(); }, { passive: true });
-    ask.addEventListener('pointerdown', (e) => e.preventDefault());
-    ask.onclick = () => { ask.hidden = true; const q = '"' + quote + '"\n\n'; const from = { getBoundingClientRect: ((r) => () => r)(ask.getBoundingClientRect()) }; const old = draft.trim(); set((old ? old + '\n\n' : '') + q); open(null, from); };
-
+    // a passage picked in the text (passage.js) goes into the draft, under whatever is there already
+    L.quote = (text, from) => { const old = draft.trim(), q = '"' + text + '"'; if (!old.includes(q)) set((old ? old + '\n\n' : '') + q + '\n\n'); open(null, from); };
   }
 
   // earlier versions of this site registered a caching service worker
